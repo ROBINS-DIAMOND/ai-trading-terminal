@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build src/main.tsx --minify --outfile app.js && bunx tailwindcss -i src/theme.css -o app.css --minify"
+    "build": "bun build src/main.tsx --minify --outfile app.js && ./node_modules/.bin/tailwindcss -i src/theme.css -o app.css --minify"
   },
   "dependencies": {
     "@tanstack/react-query": "5.100.10",

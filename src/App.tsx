@@ -5,7 +5,7 @@ import {
   Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, Bell, BellRing, Bot, BrainCircuit, ChartCandlestick,
   Check, Coins, Copy, Crosshair, ExternalLink, EyeOff, Flame, Gauge, Gem, Globe, History, Landmark, Link2, MessageCircle, Music, Play,
   Plus, Power, Radar, Radio, RefreshCw, Rocket, RotateCcw, Search, Send, ShieldAlert, ShieldCheck,
-  Sparkles, Star, Target, Trash2, Trophy, Tv, Users, Volume2, VolumeX, Wallet, X, Zap,
+  SkipBack, SkipForward, Sparkles, Star, Target, Trash2, Trophy, Tv, Users, Volume2, VolumeX, Wallet, X, Zap,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 
@@ -2009,19 +2009,24 @@ function WalletPanel({ wallet, walletUsd, walletPct, setWalletPct, msg, busy,
  *  comment, subscribe, target poll — taaki viewers rukein aur engage karein. */
 const STREAM_MESSAGES: { icon: "comment" | "users" | "trophy" | "zap" | "shield"; text: string; cls: string }[] = [
   { icon: "comment", text: "COMMENT MEIN BATAO — NEXT KAUNSA COIN AI TRADE KARE?", cls: "from-[#1c212c] to-[#141922]" },
-  { icon: "trophy", text: "$20 SE TARGET $40 — DOUBLE HOGA? COMMENT MEIN YES / NO LIKHO", cls: "from-[#1c212c] to-[#141922]" },
+  { icon: "trophy", text: "$20 SE MAIN TARGET $50 — PHIR 75, 100, 125! COMMENT MEIN YES / NO LIKHO", cls: "from-[#1c212c] to-[#141922]" },
   { icon: "users", text: "SUBSCRIBE KARO — ROZ AI LIVE TRADE + $20 CHALLENGE UPDATE", cls: "from-[#1c212c] to-[#141922]" },
   { icon: "zap", text: "AI HAR 5 SECOND LIVE P&L CHECK KARTA HAI — TARGET / STOP-LOSS AUTO", cls: "from-[#1c212c] to-[#141922]" },
   { icon: "comment", text: "APNA COIN COMMENT KARO — AI USKA SCORE LIVE BATAYEGA", cls: "from-[#1c212c] to-[#141922]" },
   { icon: "shield", text: "YE FINANCIAL ADVICE NAHI HAI — CRYPTO MEIN RISK HAI, APNA RESEARCH KARO", cls: "from-[#1c212c] to-[#141922]" },
 ];
-function StreamAudienceBanner() {
+function StreamAudienceBanner({ dailyStart = 20, dailyTarget = 50 }: { dailyStart?: number; dailyTarget?: number }) {
   const [idx, setIdx] = useState(0);
   useEffect(() => {
     const id = setInterval(() => setIdx((v) => (v + 1) % STREAM_MESSAGES.length), 7000);
     return () => clearInterval(id);
   }, []);
-  const msg = STREAM_MESSAGES[idx] ?? STREAM_MESSAGES[0];
+  const base = STREAM_MESSAGES[idx] ?? STREAM_MESSAGES[0];
+  const msg = base && base.icon === "trophy"
+    ? { ...base, text: `AAJ KA MAIN TARGET $${dailyTarget} — 12AM BALANCE $${dailyStart.toFixed(2)} SE UNLOCK · 50 → 75 → 100 → 125, HOGA? YES / NO COMMENT KARO` }
+    : base && base.icon === "users"
+      ? { ...base, text: "SUBSCRIBE KARO — ROZ RAAT 12AM BALANCE REFRESH + NAYA TARGET UNLOCK LIVE" }
+      : base;
   if (!msg) return null;
   const Icon = msg.icon === "comment" ? MessageCircle
     : msg.icon === "users" ? Users
@@ -2060,12 +2065,12 @@ function StreamSessionTimer() {
 
 /** Hamesha dikhne wala audience poll — comment engagement ke liye.
  *  Koi fake vote count nahi: sirf YES/NO comment karne ka hook hai. */
-function StreamPollStrip() {
+function StreamPollStrip({ dailyStart = 20, dailyTarget = 50 }: { dailyStart?: number; dailyTarget?: number }) {
   return (
     <div className="stream-poll flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-2xl border border-amber-400/50 bg-amber-400/[0.07] px-4 py-3 text-center"
-      role="status" aria-label="Audience poll, 20 dollar se 40 dollar hoga, comment mein yes ya no likho, apna coin bhi comment karo">
+      role="status" aria-label={`Audience poll, aaj ka target ${dailyTarget} dollar hoga, 12AM balance ${dailyStart.toFixed(2)} dollar se unlock, comment mein yes ya no likho, apna coin bhi comment karo`}>
       <span className="font-display text-base font-extrabold tracking-wide text-[#fcd535] sm:text-xl">
-        AUDIENCE POLL: $20 → $40 HOGA?
+        AUDIENCE POLL: ${dailyStart.toFixed(2)} → ${dailyTarget} HOGA?
       </span>
       <span className="rounded-full bg-emerald-400 px-4 py-1.5 text-base font-extrabold text-emerald-950 shadow-[0_0_18px_rgba(14,203,129,0.21)] sm:text-lg">YES</span>
       <span className="rounded-full bg-rose-500 px-4 py-1.5 text-base font-extrabold text-white shadow-[0_0_18px_rgba(246,70,93,0.21)] sm:text-lg">NO</span>
@@ -2092,7 +2097,7 @@ function AutoChartControl({ on, waitSecs, secsLeft, total, nextSymbol, onToggle,
   onToggle: () => void; onWaitChange: (secs: number) => void;
 }) {
   return (
-    <div className={`inline-flex shrink-0 flex-wrap items-center gap-1.5 rounded-full border py-1 pl-1 pr-1.5 transition ${
+    <div className={`inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-3xl border py-1 pl-1 pr-1.5 transition sm:rounded-full ${
       on ? "border-emerald-400/60 bg-emerald-400/10 shadow-[0_0_20px_rgba(14,203,129,0.3)]" : "border-rose-400/50 bg-rose-400/[0.07]"}`}
       role="group" aria-label="Auto trade chart control, on off aur wait time, hamesha upar fixed bar mein">
       <button type="button" onClick={onToggle} aria-pressed={on}
@@ -2431,8 +2436,27 @@ type OneBoxItem = {
   verify: VerifyResult;
   tok: Token | null;
 };
-function OneBox({ stream = false, ownerView, equity, pnl, balance, invested, positionsValue, targetPct,
-  walletLabel, recordLabel, items, nextPicks, status, chartKey, closing, onPickCoin, onExitRotate }: {
+/* Agle 12:00 AM IST tak ka live countdown — IST = UTC+5:30, DST nahi. */
+function useMidnightCountdown(): string {
+  const [label, setLabel] = useState("");
+  useEffect(() => {
+    const tick = () => {
+      const DAY = 86400000;
+      const left = DAY - ((Date.now() + 5.5 * 3600000) % DAY);
+      const h = Math.floor(left / 3600000);
+      const m = Math.floor((left % 3600000) / 60000);
+      const sec = Math.floor((left % 60000) / 1000);
+      setLabel(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`);
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
+  return label;
+}
+type DailyTarget = { start: number; target: number; prevLabel: string };
+function OneBox({ stream = false, ownerView, equity, pnl, balance, invested, positionsValue, targetPct, daily,
+  walletLabel, recordLabel, sizingLabel, items, nextPicks, status, chartKey, closing, onPickCoin, onExitRotate }: {
   stream?: boolean;
   ownerView: boolean;
   equity: number;
@@ -2441,8 +2465,10 @@ function OneBox({ stream = false, ownerView, equity, pnl, balance, invested, pos
   invested: number;
   positionsValue: number;
   targetPct: number;
+  daily: DailyTarget;
   walletLabel: string;
   recordLabel?: string;
+  sizingLabel?: string;
   items: OneBoxItem[];
   nextPicks: { t: Token; verify: VerifyResult }[];
   status: string;
@@ -2452,6 +2478,7 @@ function OneBox({ stream = false, ownerView, equity, pnl, balance, invested, pos
   onExitRotate: (pos: Position) => void;
 }) {
   const livePnl = positionsValue - invested;
+  const midnightIn = useMidnightCountdown();
   return (
     <section className={`panel panel-green relative overflow-hidden ${stream ? "mt-2.5 shrink-0 p-3.5 sm:p-4" : "mt-4 p-4 sm:p-5"}`}
       aria-label="Ek box mein live balance aur live traded coin ki poori details">
@@ -2470,7 +2497,7 @@ function OneBox({ stream = false, ownerView, equity, pnl, balance, invested, pos
           {/* Balance hissa */}
           <div className="rounded-2xl border border-amber-400/40 bg-amber-400/[0.06] p-3.5 sm:p-4 lg:col-span-4">
             <p className="text-[11px] font-extrabold tracking-[0.2em] text-amber-300 sm:text-xs">
-              LIVE BALANCE · $20 → $40 CHALLENGE
+              LIVE BALANCE · AAJ ${daily.start.toFixed(2)} → TARGET ${daily.target}
             </p>
             <p className={`font-display gold-text mt-1 whitespace-nowrap font-extrabold leading-none tabular-nums ${stream ? "text-5xl min-[460px]:text-6xl sm:text-7xl lg:text-6xl" : "text-5xl sm:text-6xl"}`}>
               {ownerView ? <TweenMoney value={equity} /> : "Owner only"}
@@ -2479,7 +2506,7 @@ function OneBox({ stream = false, ownerView, equity, pnl, balance, invested, pos
               <>
                 <p className={`font-mono2 mt-2 font-extrabold ${stream ? "text-2xl sm:text-3xl" : "text-xl sm:text-2xl"} ${pnl >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
                   <span className={pnl >= 0 ? "arrow-bounce" : "arrow-bounce-down"} aria-hidden="true">{pnl >= 0 ? "▲" : "▼"}</span>{" "}
-                  <TweenMoney value={pnl} signed /> (<TweenPct value={(pnl / 20) * 100} />)
+                  <TweenMoney value={pnl} signed /> (<TweenPct value={daily.start > 0 ? (pnl / daily.start) * 100 : 0} />) <span className="text-[0.55em] tracking-[0.14em] text-[var(--dim)]">AAJ KA P&amp;L</span>
                 </p>
                 <div className="font-mono2 mt-3 grid grid-cols-3 gap-1.5 text-center">
                   <div className="rounded-xl border border-blue-400/40 bg-blue-400/[0.07] px-1.5 py-2">
@@ -2497,22 +2524,59 @@ function OneBox({ stream = false, ownerView, equity, pnl, balance, invested, pos
                     </p>
                   </div>
                 </div>
-                <div className="mt-3" aria-label={`Target 40 dollar tak progress ${targetPct.toFixed(0)} percent`}>
+                <div className="mt-3" aria-label={`Aaj ke target ${daily.target} dollar tak progress ${targetPct.toFixed(0)} percent`}>
                   <div className="flex justify-between text-[10px] font-extrabold tracking-[0.16em] text-[var(--dim)] sm:text-[11px]">
-                    <span>$20 START</span>
+                    <span>12AM ${daily.start.toFixed(2)}</span>
                     <span className="text-emerald-300">
-                      {equity >= 40 ? "TARGET $40 POORA! 🏆" : `TARGET TAK $${Math.max(0, 40 - equity).toFixed(2)} BAAKI`}
+                      {equity >= daily.target ? `TARGET $${daily.target} POORA! 🏆` : `TARGET TAK $${Math.max(0, daily.target - equity).toFixed(2)} BAAKI`}
                     </span>
-                    <span>TARGET $40</span>
+                    <span>TARGET ${daily.target}</span>
                   </div>
                   <div className="mt-1.5 h-3.5 overflow-hidden rounded-full bg-white/5">
                     <div className="shimmer-sweep h-full rounded-full bg-[#0ecb81] transition-all duration-1000" style={{ width: `${targetPct}%` }} />
+                  </div>
+                </div>
+                {/* MAIN TARGET LADDER: focus sirf main numbers par —
+                    50 → 75 → 100 → 125 → 150... Aaj ka target chamakta
+                    hai, paar ho gaya number ✓ ke saath. */}
+                <div className="mt-2.5" role="status"
+                  aria-label={`Main target ladder 50, 75, 100, 125; aaj ka target ${daily.target} dollar hai`}>
+                  <p className="text-[9px] font-extrabold tracking-[0.18em] text-[var(--dim)] sm:text-[10px]">
+                    🎯 MAIN TARGET: 50 → 75 → 100 → 125 → 150
+                  </p>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {Array.from({ length: 5 }, (_, i) => Math.max(50, daily.target - 50) + i * 25).map((step) => {
+                      const isToday = step === daily.target;
+                      const crossed = equity >= step;
+                      return (
+                        <span key={step}
+                          className={`font-mono2 rounded-lg px-2.5 py-1 text-sm font-extrabold tabular-nums sm:text-base ${
+                            isToday
+                              ? "bg-[#0ecb81] text-emerald-950 shadow-[0_0_18px_rgba(14,203,129,0.45)]"
+                              : crossed
+                                ? "border border-emerald-400/60 bg-emerald-400/15 text-emerald-300"
+                                : "border hairline text-[var(--dim)]"}`}>
+                          ${step}{crossed ? " ✓" : ""}{isToday ? " AAJ" : ""}
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
                 <p className="font-mono2 mt-2.5 break-words text-[11px] font-bold text-[var(--dim)] sm:text-xs">{walletLabel}</p>
                 {recordLabel && (
                   <p className="font-mono2 mt-1 break-words text-[11px] font-extrabold text-[#c9d1d9] sm:text-xs">{recordLabel}</p>
                 )}
+                {sizingLabel && (
+                  <p className={`font-mono2 mt-2 rounded-xl border border-emerald-400/50 bg-emerald-400/[0.1] px-2.5 py-2 font-extrabold leading-snug text-emerald-200 ${stream ? "text-xs sm:text-sm" : "text-[11px] sm:text-xs"}`}>
+                    📈 {sizingLabel}
+                  </p>
+                )}
+                <p className={`font-mono2 mt-2 rounded-xl border border-violet-400/50 bg-violet-400/[0.1] px-2.5 py-2 font-extrabold leading-snug text-violet-200 ${stream ? "text-xs sm:text-sm" : "text-[11px] sm:text-xs"}`}
+                  role="status" aria-label={`Roz raat 12 baje balance refresh hota hai, aaj ka target ${daily.target} dollar 12AM balance ${daily.start.toFixed(2)} dollar se unlock hua, agla refresh ${midnightIn} mein`}>
+                  🌙 12AM BALANCE REFRESH: ${daily.start.toFixed(2)} → NAYA TARGET ${daily.target} UNLOCK 🔓
+                  {daily.prevLabel ? ` · ${daily.prevLabel}` : ""}
+                  <span className="mt-0.5 block text-violet-300">AGLA REFRESH + NAYA TARGET: RAAT 12:00 AM IST · {midnightIn} BAAKI</span>
+                </p>
               </>
             )}
           </div>
@@ -2632,124 +2696,504 @@ function OneBox({ stream = false, ownerView, equity, pnl, balance, invested, pos
   );
 }
 
-/* ---- COPYRIGHT-FREE LOW MUSIC + NEW TRADE TONE ----
- * Owner: kuch low music add karo copyright-free, aur jab naya trade
- * lage to 1 tone music 10-20% volume par baje. Music koi file/sample
- * nahi hai — terminal ke andar WebAudio se original soft pad +
- * arpeggio banta hai, isliye YouTube par copyright claim nahi aayega.
- * Volume hamesha 10-20% ke beech (default 15%): background music usse
- * bhi halka (low), naya trade tone poore set volume par ek chime. */
-type MusicEngine = {
-  ctx: AudioContext;
-  musicGain: GainNode;
-  timer: number | null;
-  step: number;
-  nodes: OscillatorNode[];
+/* ---- INTERESTING COPYRIGHT-FREE MUSIC + NEW TRADE TONE ----
+ * Owner: "CAN SOME INTERESTING MUSIC CAN ADD LOVE TO LISTEN
+ * COPYRIGHT FREE". Pehle sirf ek soft pad loop tha — boring. Ab
+ * terminal ke andar WebAudio se 5 poori original tracks live banti
+ * hain (beat + bass + chords + melody), koi file/sample/song nahi,
+ * isliye YouTube par copyright claim nahi aayega:
+ *   LOFI LOVE (chill jazzy) · TRADING PULSE (energy EDM) ·
+ *   PIANO DREAM (emotional piano) · SYNTHWAVE NIGHT (retro) ·
+ *   DESI FUSION (bansuri + tabla + harmonium feel)
+ * AUTO MIX mode har 16 bars (~40-50 second) mein khud agla track
+ * laga deta hai, taaki stream par music kabhi boring na ho.
+ * Volume slider owner ki low-music range 10-20% (default 15%);
+ * naya trade tone bhi usi volume par bajta hai. */
+type MusicTrackId = "lofi" | "pulse" | "piano" | "synthwave" | "desi";
+type MusicMode = MusicTrackId | "auto";
+type MusicTrack = {
+  id: MusicTrackId;
+  name: string;
+  short: string;
+  mood: string;
+  bpm: number;
+  cutoff: number;
+  chords: number[][];
+  bass: number[];
+  /* [step 0-63 (4 bars), midi note, length in steps] */
+  melody: [number, number, number][];
+  cardClass: string;
+  badgeClass: string;
 };
-let musicEngine: MusicEngine | null = null;
-/* Original chord loop (Am7 – Fmaj7 – Cmaj7 – G6), soft pad ke liye. */
-const MUSIC_CHORDS: number[][] = [
-  [110, 164.81, 261.63, 392],
-  [87.31, 174.61, 220, 329.63],
-  [130.81, 196, 261.63, 493.88],
-  [98, 196, 246.94, 329.63],
+const MUSIC_TRACKS: MusicTrack[] = [
+  {
+    id: "lofi", name: "LOFI LOVE", short: "LOFI", mood: "Chill jazzy · dil ko sukoon", bpm: 74, cutoff: 1900,
+    chords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]],
+    bass: [41, 40, 38, 43],
+    melody: [[0, 69, 3], [6, 65, 2], [10, 64, 3], [14, 67, 1], [16, 67, 3], [22, 64, 2], [26, 62, 3], [30, 65, 1],
+      [32, 65, 3], [38, 62, 2], [42, 60, 3], [46, 62, 1], [48, 64, 3], [54, 67, 2], [58, 69, 4], [62, 65, 1]],
+    cardClass: "border-rose-400/50 bg-rose-400/[0.07] hover:border-rose-300/80",
+    badgeClass: "bg-rose-500 text-white",
+  },
+  {
+    id: "pulse", name: "TRADING PULSE", short: "PULSE", mood: "Full energy · chart ke saath dhadkan", bpm: 124, cutoff: 6800,
+    chords: [[57, 60, 64], [53, 57, 60], [52, 55, 60], [55, 59, 62]],
+    bass: [45, 41, 48, 43],
+    melody: [[0, 76, 2], [4, 72, 2], [8, 69, 3], [14, 72, 1], [16, 72, 2], [20, 77, 2], [24, 76, 3], [30, 74, 1],
+      [32, 79, 2], [36, 76, 2], [40, 72, 3], [46, 74, 1], [48, 74, 2], [52, 71, 2], [56, 69, 4], [62, 72, 1]],
+    cardClass: "border-emerald-400/50 bg-emerald-400/[0.07] hover:border-emerald-300/80",
+    badgeClass: "bg-emerald-500 text-white",
+  },
+  {
+    id: "piano", name: "PIANO DREAM", short: "PIANO", mood: "Emotional piano · raat wali feeling", bpm: 82, cutoff: 4400,
+    chords: [[57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 64, 67], [55, 59, 62, 64]],
+    bass: [45, 41, 48, 43],
+    melody: [[0, 76, 4], [8, 72, 3], [14, 69, 2], [16, 77, 4], [24, 76, 3], [30, 72, 2],
+      [32, 79, 4], [40, 76, 3], [46, 74, 2], [48, 74, 3], [54, 71, 3], [58, 72, 5]],
+    cardClass: "border-sky-400/50 bg-sky-400/[0.07] hover:border-sky-300/80",
+    badgeClass: "bg-sky-500 text-white",
+  },
+  {
+    id: "synthwave", name: "SYNTHWAVE NIGHT", short: "SYNTH", mood: "Retro neon · night drive vibe", bpm: 102, cutoff: 3400,
+    chords: [[50, 53, 57, 62], [58, 62, 65], [53, 57, 60, 65], [52, 55, 60, 64]],
+    bass: [38, 46, 41, 48],
+    melody: [[0, 74, 3], [6, 72, 2], [10, 69, 3], [16, 70, 3], [22, 74, 2], [26, 77, 3], [30, 74, 1],
+      [32, 77, 3], [38, 76, 2], [42, 72, 3], [48, 74, 3], [54, 72, 2], [58, 69, 4], [62, 72, 1]],
+    cardClass: "border-fuchsia-400/50 bg-fuchsia-400/[0.07] hover:border-fuchsia-300/80",
+    badgeClass: "bg-fuchsia-500 text-white",
+  },
+  {
+    id: "desi", name: "DESI FUSION", short: "DESI", mood: "Bansuri + tabla · apni mitti ki dhun", bpm: 96, cutoff: 4000,
+    chords: [[50, 54, 57], [59, 62, 66], [55, 59, 62], [57, 61, 64]],
+    bass: [38, 47, 43, 45],
+    melody: [[0, 74, 3], [6, 78, 2], [10, 81, 3], [14, 78, 1], [16, 83, 3], [22, 81, 2], [26, 78, 3], [30, 76, 1],
+      [32, 79, 3], [38, 78, 2], [42, 74, 3], [46, 76, 1], [48, 78, 3], [54, 76, 2], [58, 74, 5]],
+    cardClass: "border-amber-400/50 bg-amber-400/[0.07] hover:border-amber-300/80",
+    badgeClass: "bg-amber-500 text-white",
+  },
 ];
+const MUSIC_MODE_ORDER: MusicMode[] = ["auto", "lofi", "pulse", "piano", "synthwave", "desi"];
+function isMusicMode(v: string | null): v is MusicMode {
+  return v === "auto" || MUSIC_TRACKS.some((t) => t.id === v);
+}
+function musicTrackById(id: MusicTrackId): MusicTrack {
+  return MUSIC_TRACKS.find((t) => t.id === id) ?? MUSIC_TRACKS[0] as MusicTrack;
+}
 function clampMusicVolume(pct: number): number {
   return Math.min(20, Math.max(10, Math.round(Number.isFinite(pct) ? pct : 15)));
 }
+function midiFreq(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+type MusicEngine = {
+  ctx: AudioContext;
+  musicGain: GainNode;
+  filter: BiquadFilterNode;
+  delaySend: GainNode;
+  noise: AudioBuffer;
+  timer: number | null;
+  step: number;
+  loopsTotal: number;
+  loopsInTrack: number;
+  nextStepTime: number;
+  mode: MusicMode;
+  trackIndex: number;
+  volume: number;
+  listener: ((id: MusicTrackId) => void) | null;
+};
+let musicEngine: MusicEngine | null = null;
+let musicTrackListener: ((id: MusicTrackId) => void) | null = null;
+
 function ensureMusicEngine(): MusicEngine | null {
   if (musicEngine) return musicEngine;
   try {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return null;
     const ctx = new Ctx();
-    const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.value = 1100;
+    /* Master chain: filter -> musicGain -> compressor -> speaker.
+     * Compressor se tez beat par bhi awaaz phatti nahi. */
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -18;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 4;
+    compressor.attack.value = 0.004;
+    compressor.release.value = 0.24;
+    compressor.connect(ctx.destination);
     const musicGain = ctx.createGain();
     musicGain.gain.value = 0;
-    filter.connect(musicGain).connect(ctx.destination);
-    musicEngine = { ctx, musicGain, timer: null, step: 0, nodes: [] };
-    /* Filter ko engine par chipka do taaki pad/pluck usi se guzre. */
-    (musicEngine as MusicEngine & { filter: BiquadFilterNode }).filter = filter;
+    musicGain.connect(compressor);
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 2400;
+    filter.Q.value = 0.4;
+    filter.connect(musicGain);
+    /* Halki echo (feedback delay) — melody ko pyaari goonj milti hai. */
+    const delay = ctx.createDelay(1);
+    delay.delayTime.value = 0.27;
+    const delayFilter = ctx.createBiquadFilter();
+    delayFilter.type = "lowpass";
+    delayFilter.frequency.value = 2200;
+    const feedback = ctx.createGain();
+    feedback.gain.value = 0.34;
+    const delayWet = ctx.createGain();
+    delayWet.gain.value = 0.5;
+    delay.connect(delayFilter).connect(feedback).connect(delay);
+    delay.connect(delayWet).connect(musicGain);
+    const delaySend = ctx.createGain();
+    delaySend.gain.value = 1;
+    delaySend.connect(delay);
+    /* Drums ke liye ek noise buffer (koi sample file nahi). */
+    const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+    musicEngine = {
+      ctx, musicGain, filter, delaySend, noise,
+      timer: null, step: 0, loopsTotal: 0, loopsInTrack: 0,
+      nextStepTime: 0, mode: "auto", trackIndex: 0, volume: 15, listener: musicTrackListener,
+    };
     return musicEngine;
   } catch {
     return null;
   }
 }
-function musicFilter(eng: MusicEngine): AudioNode {
-  return (eng as MusicEngine & { filter?: BiquadFilterNode }).filter ?? eng.musicGain;
+function setMusicTrackListener(fn: ((id: MusicTrackId) => void) | null) {
+  musicTrackListener = fn;
+  if (musicEngine) musicEngine.listener = fn;
 }
-function playPadChord(eng: MusicEngine, chord: number[]) {
-  const { ctx } = eng;
-  const now = ctx.currentTime;
-  for (const freq of chord) {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.value = freq;
-    g.gain.setValueAtTime(0, now);
-    g.gain.linearRampToValueAtTime(0.14, now + 1.4);
-    g.gain.setValueAtTime(0.14, now + 3.2);
-    g.gain.linearRampToValueAtTime(0, now + 4.6);
-    osc.connect(g).connect(musicFilter(eng));
-    osc.start(now);
-    osc.stop(now + 4.7);
-    eng.nodes.push(osc);
-    osc.onended = () => { eng.nodes = eng.nodes.filter((n) => n !== osc); };
-  }
+function currentMusicTrack(eng: MusicEngine): MusicTrack {
+  return MUSIC_TRACKS[eng.trackIndex % MUSIC_TRACKS.length] ?? MUSIC_TRACKS[0] as MusicTrack;
 }
-function playPluck(eng: MusicEngine, freq: number) {
+function notifyMusicTrack(eng: MusicEngine) {
+  try { eng.listener?.(currentMusicTrack(eng).id); } catch { /* UI band ho to bhi music chale */ }
+}
+
+/* ---- Chhote original instruments (sab WebAudio se bante hain) ---- */
+function envGain(eng: MusicEngine, at: number, peak: number, attack: number, decayEnd: number): GainNode {
+  const g = eng.ctx.createGain();
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(peak, at + attack);
+  g.gain.exponentialRampToValueAtTime(0.0008, Math.max(at + attack + 0.01, decayEnd));
+  g.connect(eng.filter);
+  return g;
+}
+function playKick(eng: MusicEngine, at: number, vol = 0.85, pitch = 150) {
   const { ctx } = eng;
-  const now = ctx.currentTime;
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
   osc.type = "sine";
-  osc.frequency.value = freq * 2;
-  g.gain.setValueAtTime(0.09, now);
-  g.gain.exponentialRampToValueAtTime(0.0008, now + 1.9);
-  osc.connect(g).connect(musicFilter(eng));
-  osc.start(now);
-  osc.stop(now + 2);
-  eng.nodes.push(osc);
-  osc.onended = () => { eng.nodes = eng.nodes.filter((n) => n !== osc); };
+  osc.frequency.setValueAtTime(pitch, at);
+  osc.frequency.exponentialRampToValueAtTime(44, at + 0.11);
+  g.gain.setValueAtTime(vol, at);
+  g.gain.exponentialRampToValueAtTime(0.0008, at + 0.24);
+  osc.connect(g).connect(eng.filter);
+  osc.start(at); osc.stop(at + 0.26);
 }
-function startMusic(volumePct: number) {
+function playNoiseHit(eng: MusicEngine, at: number, opts: {
+  vol: number; dur: number; type: BiquadFilterType; freq: number; q?: number; echo?: boolean;
+}) {
+  const { ctx } = eng;
+  const src = ctx.createBufferSource();
+  src.buffer = eng.noise;
+  src.loop = true;
+  const f = ctx.createBiquadFilter();
+  f.type = opts.type;
+  f.frequency.value = opts.freq;
+  f.Q.value = opts.q ?? 0.8;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(opts.vol, at);
+  g.gain.exponentialRampToValueAtTime(0.0008, at + opts.dur);
+  src.connect(f).connect(g).connect(eng.filter);
+  if (opts.echo) g.connect(eng.delaySend);
+  src.start(at); src.stop(at + opts.dur + 0.02);
+}
+function playSnare(eng: MusicEngine, at: number, vol = 0.32, big = false) {
+  playNoiseHit(eng, at, { vol, dur: big ? 0.32 : 0.16, type: "bandpass", freq: 1900, q: 0.7, echo: big });
+  const osc = eng.ctx.createOscillator();
+  osc.type = "triangle";
+  osc.frequency.value = 196;
+  const g = envGain(eng, at, vol * 0.5, 0.002, at + 0.09);
+  osc.connect(g);
+  osc.start(at); osc.stop(at + 0.1);
+}
+function playHat(eng: MusicEngine, at: number, vol = 0.1, open = false) {
+  playNoiseHit(eng, at, { vol, dur: open ? 0.3 : 0.05, type: "highpass", freq: 7200 });
+}
+function playTablaLow(eng: MusicEngine, at: number, vol = 0.5) {
+  const { ctx } = eng;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(196, at);
+  osc.frequency.exponentialRampToValueAtTime(98, at + 0.09);
+  g.gain.setValueAtTime(vol, at);
+  g.gain.exponentialRampToValueAtTime(0.0008, at + 0.28);
+  osc.connect(g).connect(eng.filter);
+  osc.start(at); osc.stop(at + 0.3);
+}
+function playTablaHigh(eng: MusicEngine, at: number, vol = 0.16) {
+  playNoiseHit(eng, at, { vol: vol * 0.7, dur: 0.07, type: "bandpass", freq: 2600, q: 2.2 });
+  const osc = eng.ctx.createOscillator();
+  osc.type = "sine";
+  osc.frequency.value = 880;
+  const g = envGain(eng, at, vol, 0.002, at + 0.12);
+  osc.connect(g);
+  osc.start(at); osc.stop(at + 0.14);
+}
+function playBass(eng: MusicEngine, at: number, midi: number, dur: number, vol: number, saw = false) {
+  const { ctx } = eng;
+  const sub = ctx.createOscillator();
+  sub.type = "sine";
+  sub.frequency.value = midiFreq(midi);
+  const gSub = envGain(eng, at, vol, 0.008, at + dur);
+  sub.connect(gSub);
+  sub.start(at); sub.stop(at + dur + 0.05);
+  /* Upar wala harmonic taaki phone speaker par bhi bass sune. */
+  const harm = ctx.createOscillator();
+  harm.type = saw ? "sawtooth" : "triangle";
+  harm.frequency.value = midiFreq(midi + 12);
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = saw ? 900 : 700;
+  const gHarm = envGain(eng, at, vol * (saw ? 0.4 : 0.32), 0.008, at + dur);
+  harm.connect(lp).connect(gHarm);
+  harm.start(at); harm.stop(at + dur + 0.05);
+}
+function playChord(eng: MusicEngine, at: number, chord: number[], dur: number,
+  style: "rhodes" | "pad" | "stab" | "harmonium" | "strings") {
+  const { ctx } = eng;
+  for (const midi of chord) {
+    const voices = style === "pad" || style === "strings" ? [-6, 6] : [0];
+    for (const detune of voices) {
+      const osc = ctx.createOscillator();
+      osc.type = style === "pad" || style === "strings" || style === "harmonium" ? "sawtooth"
+        : style === "stab" ? "square" : "triangle";
+      osc.frequency.value = midiFreq(midi);
+      osc.detune.value = detune;
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = style === "pad" ? 1500 : style === "strings" ? 2100
+        : style === "harmonium" ? 1600 : style === "stab" ? 2600 : 1900;
+      const peak = style === "pad" ? 0.045 : style === "strings" ? 0.032
+        : style === "harmonium" ? 0.05 : style === "stab" ? 0.05 : 0.075;
+      const attack = style === "pad" || style === "strings" ? Math.min(0.9, dur * 0.35)
+        : style === "harmonium" ? 0.12 : 0.01;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(peak, at + attack);
+      if (style === "rhodes" || style === "stab") {
+        g.gain.exponentialRampToValueAtTime(0.0008, at + dur);
+      } else {
+        g.gain.setValueAtTime(peak, Math.max(at + attack, at + dur - 0.35));
+        g.gain.linearRampToValueAtTime(0, at + dur);
+      }
+      osc.connect(lp).connect(g).connect(eng.filter);
+      if (style === "rhodes") g.connect(eng.delaySend);
+      osc.start(at); osc.stop(at + dur + 0.05);
+    }
+  }
+}
+function playLeadNote(eng: MusicEngine, at: number, midi: number, dur: number,
+  style: "bell" | "piano" | "pluck" | "lead" | "flute", vol: number) {
+  const { ctx } = eng;
+  const osc = ctx.createOscillator();
+  osc.type = style === "lead" ? "sawtooth" : style === "pluck" ? "square" : "sine";
+  osc.frequency.value = midiFreq(midi);
+  if (style === "flute" || style === "lead") {
+    /* Bansuri / lead wali halki kaanp (vibrato) — note jeevant lagta hai. */
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = style === "flute" ? 5.2 : 5.6;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.setValueAtTime(0, at);
+    lfoGain.gain.linearRampToValueAtTime(style === "flute" ? 7 : 5, at + Math.min(0.35, dur * 0.6));
+    lfo.connect(lfoGain).connect(osc.detune);
+    lfo.start(at); lfo.stop(at + dur + 0.1);
+  }
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = style === "lead" ? 2800 : style === "pluck" ? 3200 : 5200;
+  const decay = style === "piano" ? Math.max(dur, 1.15) : style === "bell" ? Math.max(dur, 0.9) : dur + 0.12;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(vol, at + (style === "flute" ? 0.07 : 0.008));
+  if (style === "flute" || style === "lead") {
+    g.gain.setValueAtTime(vol, Math.max(at + 0.08, at + dur - 0.09));
+    g.gain.linearRampToValueAtTime(0, at + dur + 0.05);
+  } else {
+    g.gain.exponentialRampToValueAtTime(0.0008, at + decay);
+  }
+  osc.connect(lp).connect(g).connect(eng.filter);
+  g.connect(eng.delaySend);
+  osc.start(at); osc.stop(at + decay + 0.1);
+  if (style === "piano" || style === "bell") {
+    /* Piano/bell ki upar wali chamak (octave harmonic). */
+    const harm = ctx.createOscillator();
+    harm.type = "triangle";
+    harm.frequency.value = midiFreq(midi + 12);
+    const gHarm = envGain(eng, at, vol * 0.35, 0.005, at + decay * 0.7);
+    harm.connect(gHarm);
+    gHarm.connect(eng.delaySend);
+    harm.start(at); harm.stop(at + decay);
+  }
+}
+
+/* ---- Har track ka beat / bass / arp pattern (16th-note steps) ---- */
+function scheduleMusicStep(eng: MusicEngine, track: MusicTrack, stepInLoop: number, at: number, stepDur: number) {
+  const bar = Math.floor(stepInLoop / 16);
+  const s = stepInLoop % 16;
+  const chord = track.chords[bar] ?? track.chords[0] ?? [57, 60, 64];
+  const bassRoot = track.bass[bar] ?? 45;
+  const barDur = stepDur * 16;
+  const secondLoop = eng.loopsTotal % 2 === 1;
+  /* Melody — har track ki apni composed dhun. */
+  for (const [mStep, midi, len] of track.melody) {
+    if (mStep !== stepInLoop) continue;
+    const style = track.id === "lofi" ? "bell" : track.id === "piano" ? "piano"
+      : track.id === "desi" ? "flute" : track.id === "synthwave" ? "lead" : "pluck";
+    const vol = track.id === "desi" ? 0.2 : track.id === "synthwave" ? 0.11
+      : track.id === "pulse" ? 0.13 : 0.17;
+    playLeadNote(eng, at, midi, len * stepDur, style, vol);
+  }
+  if (track.id === "lofi") {
+    if (s === 0 || s === 7) playChord(eng, at, chord, stepDur * 7, "rhodes");
+    if (s === 0) playBass(eng, at, bassRoot, stepDur * 9, 0.34);
+    if (s === 10) playBass(eng, at, bassRoot + 7, stepDur * 5, 0.24);
+    if (s === 0 || s === 10 || (secondLoop && s === 7)) playKick(eng, at, 0.62, 132);
+    if (s === 4 || s === 12) playSnare(eng, at, 0.2);
+    if (s % 2 === 0) playHat(eng, at, s % 4 === 2 ? 0.075 : 0.05, s === 14);
+    if (secondLoop && s % 2 === 1) playHat(eng, at, 0.028);
+  } else if (track.id === "pulse") {
+    if (s === 0) playChord(eng, at, chord, barDur, "pad");
+    if (s % 4 === 2) playChord(eng, at, chord.map((n) => n + 12), stepDur * 1.6, "stab");
+    if (s % 2 === 0) playBass(eng, at, bassRoot + (s % 8 === 6 ? 12 : 0), stepDur * 1.8, 0.3, true);
+    if (s % 4 === 0) playKick(eng, at, 0.9, 158);
+    if (s === 4 || s === 12) playSnare(eng, at, 0.3, true);
+    if (s % 4 === 2) playHat(eng, at, 0.13, true);
+    if (secondLoop && s % 2 === 1) playHat(eng, at, 0.045);
+    /* Tez arp — chord ke notes upar-neeche, energy bani rehti hai. */
+    const arpIdx = [0, 1, 2, 1][s % 4] ?? 0;
+    const arpNote = (chord[arpIdx % chord.length] ?? 57) + 12 + (secondLoop && s >= 8 ? 12 : 0);
+    playLeadNote(eng, at, arpNote, stepDur * 0.95, "pluck", 0.055);
+    if (bar === 3 && secondLoop && s >= 12) playSnare(eng, at, 0.12 + (s - 12) * 0.05);
+  } else if (track.id === "piano") {
+    if (s === 0) playChord(eng, at, chord, barDur + stepDur * 2, "strings");
+    if (s === 0) playBass(eng, at, bassRoot, stepDur * 10, 0.26);
+    if (s === 8) playBass(eng, at, bassRoot + 7, stepDur * 7, 0.18);
+    /* Piano arpeggio — upar jaati hui lehar jaisi. */
+    if (s % 2 === 0) {
+      const arpIdx = [0, 1, 2, 3, 2, 1, 2, 3][Math.floor(s / 2)] ?? 0;
+      const note = (chord[arpIdx % chord.length] ?? 57) + (secondLoop && s >= 12 ? 12 : 0);
+      playLeadNote(eng, at, note, stepDur * 2, "piano", s === 0 ? 0.15 : 0.105);
+    }
+    if (s === 4 || s === 12) playNoiseHit(eng, at, { vol: 0.028, dur: 0.14, type: "highpass", freq: 6000 });
+  } else if (track.id === "synthwave") {
+    if (s === 0) playChord(eng, at, chord, barDur + stepDur * 2, "pad");
+    if (s % 2 === 0) playBass(eng, at, bassRoot + (Math.floor(s / 2) % 2 === 1 ? 12 : 0), stepDur * 1.7, 0.3, true);
+    if (s % 4 === 0) playKick(eng, at, 0.82, 146);
+    if (s === 4 || s === 12) playSnare(eng, at, 0.34, true);
+    if (s % 2 === 0) playHat(eng, at, s % 4 === 2 ? 0.1 : 0.06, s === 14);
+    const arpIdx = [0, 2, 1, 2][s % 4] ?? 0;
+    const arpNote = (chord[arpIdx % chord.length] ?? 50) + 12;
+    if (s % 2 === 0 || secondLoop) playLeadNote(eng, at, arpNote, stepDur * 0.9, "pluck", 0.042);
+  } else {
+    /* DESI FUSION — harmonium, tanpura, tabla, bansuri. */
+    if (s === 0 || s === 8) playChord(eng, at, chord, stepDur * 8, "harmonium");
+    if (s === 0) playBass(eng, at, bassRoot, stepDur * 9, 0.28);
+    if (s === 8) playBass(eng, at, bassRoot + 7, stepDur * 7, 0.2);
+    /* Tanpura ki goonj: root - fifth - octave - fifth. */
+    if (s % 4 === 0) {
+      const tanpura = [0, 7, 12, 7][Math.floor(s / 4)] ?? 0;
+      playLeadNote(eng, at, bassRoot + 12 + tanpura, stepDur * 3.4, "bell", 0.07);
+    }
+    if (s === 0 || s === 6 || s === 8 || s === 14) playTablaLow(eng, at, s === 0 ? 0.52 : 0.4);
+    if (s === 2 || s === 4 || s === 10 || s === 12 || (secondLoop && (s === 7 || s === 15))) {
+      playTablaHigh(eng, at, 0.15);
+    }
+    if (s % 2 === 0) playNoiseHit(eng, at, { vol: 0.03, dur: 0.06, type: "highpass", freq: 8000 });
+  }
+}
+
+function musicGainTarget(volumePct: number): number {
+  return (clampMusicVolume(volumePct) / 100) * 0.85;
+}
+function startMusic(volumePct: number, mode: MusicMode) {
   const eng = ensureMusicEngine();
   if (!eng) return;
   void eng.ctx.resume().catch(() => { /* gesture par phir chalega */ });
-  const target = (clampMusicVolume(volumePct) / 100) * 0.55;
-  eng.musicGain.gain.cancelScheduledValues(eng.ctx.currentTime);
-  eng.musicGain.gain.linearRampToValueAtTime(target, eng.ctx.currentTime + 1.2);
-  if (eng.timer !== null) return;
+  const modeChanged = eng.mode !== mode;
+  eng.mode = mode;
+  eng.volume = clampMusicVolume(volumePct);
+  if (mode !== "auto") {
+    const idx = MUSIC_TRACKS.findIndex((t) => t.id === mode);
+    if (idx >= 0) eng.trackIndex = idx;
+  }
+  const now = eng.ctx.currentTime;
+  eng.musicGain.gain.cancelScheduledValues(now);
+  eng.musicGain.gain.setValueAtTime(Math.max(eng.musicGain.gain.value, 0.0001), now);
+  eng.musicGain.gain.linearRampToValueAtTime(musicGainTarget(eng.volume), now + (modeChanged && eng.timer !== null ? 0.35 : 1));
+  eng.filter.frequency.cancelScheduledValues(now);
+  eng.filter.frequency.linearRampToValueAtTime(currentMusicTrack(eng).cutoff, now + 0.6);
+  notifyMusicTrack(eng);
+  if (eng.timer !== null) {
+    if (modeChanged) {
+      /* Naya track turant shuru — purane scheduled notes 0.14s mein khatam. */
+      eng.step = 0;
+      eng.loopsInTrack = 0;
+      eng.nextStepTime = now + 0.05;
+    }
+    return;
+  }
+  eng.step = 0;
+  eng.loopsInTrack = 0;
+  eng.nextStepTime = now + 0.06;
   const tick = () => {
-    const chord = MUSIC_CHORDS[Math.floor(eng.step / 2) % MUSIC_CHORDS.length] ?? MUSIC_CHORDS[0] ?? [110];
-    if (eng.step % 2 === 0) playPadChord(eng, chord);
-    const pattern = [0, 2, 1, 3, 2, 1];
-    const idx = pattern[eng.step % pattern.length] ?? 0;
-    playPluck(eng, chord[idx % chord.length] ?? 220);
-    eng.step += 1;
+    if (!musicEngine || musicEngine.timer === null) return;
+    const e = musicEngine;
+    /* Lookahead scheduler: notes audio clock par exact time par lagte
+     * hain, isliye beat kabhi ladkhadati nahi. */
+    while (e.nextStepTime < e.ctx.currentTime + 0.14) {
+      const track = currentMusicTrack(e);
+      const stepDur = 60 / track.bpm / 4;
+      const stepInLoop = e.step % 64;
+      const swing = track.id === "lofi" && stepInLoop % 2 === 1 ? stepDur * 0.16 : 0;
+      scheduleMusicStep(e, track, stepInLoop, e.nextStepTime + swing, stepDur);
+      e.step += 1;
+      e.nextStepTime += stepDur;
+      if (stepInLoop === 63) {
+        e.loopsTotal += 1;
+        e.loopsInTrack += 1;
+        /* AUTO MIX: 16 bars ke baad khud agla track — boring kabhi nahi. */
+        if (e.mode === "auto" && e.loopsInTrack >= 4) {
+          e.loopsInTrack = 0;
+          e.trackIndex = (e.trackIndex + 1) % MUSIC_TRACKS.length;
+          const next = currentMusicTrack(e);
+          e.filter.frequency.cancelScheduledValues(e.nextStepTime);
+          e.filter.frequency.linearRampToValueAtTime(next.cutoff, e.nextStepTime + 0.8);
+          notifyMusicTrack(e);
+        }
+      }
+    }
   };
   tick();
-  eng.timer = window.setInterval(tick, 2000);
+  eng.timer = window.setInterval(tick, 25);
 }
 function stopMusic() {
   const eng = musicEngine;
   if (!eng) return;
   if (eng.timer !== null) { window.clearInterval(eng.timer); eng.timer = null; }
-  eng.musicGain.gain.cancelScheduledValues(eng.ctx.currentTime);
-  eng.musicGain.gain.linearRampToValueAtTime(0, eng.ctx.currentTime + 0.6);
-  const nodes = [...eng.nodes];
-  window.setTimeout(() => {
-    for (const n of nodes) { try { n.stop(); } catch { /* pehle band */ } }
-  }, 700);
+  const now = eng.ctx.currentTime;
+  eng.musicGain.gain.cancelScheduledValues(now);
+  eng.musicGain.gain.setValueAtTime(Math.max(eng.musicGain.gain.value, 0.0001), now);
+  eng.musicGain.gain.linearRampToValueAtTime(0, now + 0.5);
 }
 function setMusicVolume(volumePct: number) {
   const eng = musicEngine;
-  if (!eng || eng.timer === null) return;
-  const target = (clampMusicVolume(volumePct) / 100) * 0.55;
-  eng.musicGain.gain.cancelScheduledValues(eng.ctx.currentTime);
-  eng.musicGain.gain.linearRampToValueAtTime(target, eng.ctx.currentTime + 0.3);
+  if (!eng) return;
+  eng.volume = clampMusicVolume(volumePct);
+  if (eng.timer === null) return;
+  const now = eng.ctx.currentTime;
+  eng.musicGain.gain.cancelScheduledValues(now);
+  eng.musicGain.gain.linearRampToValueAtTime(musicGainTarget(eng.volume), now + 0.25);
 }
 /** Naya trade lage to 1 tone: chhoti si khushi wali chime (E5–G5–B5–E6)
  *  set volume (10-20%) par. Background music band ho tab bhi bajti hai. */
@@ -2777,20 +3221,27 @@ function playTradeTone(volumePct: number) {
 }
 
 /** MUSIC control — upar fixed bar (main) aur stream top bar, dono jagah
- *  wahi: ON/OFF, volume 10-20%, aur TONE TEST taaki stream se pehle
- *  owner naya-trade tone sun kar volume check kar le. */
-function MusicControl({ on, volume, onToggle, onVolume, onTestTone }: {
-  on: boolean; volume: number;
-  onToggle: () => void; onVolume: (pct: number) => void; onTestTone: () => void;
+ *  wahi: ON/OFF, abhi kaun sa track baj raha hai, pichla/agla track,
+ *  volume 10-20%, aur TONE TEST. */
+function MusicControl({ on, volume, mode, nowPlaying, onToggle, onVolume, onModeChange, onTestTone }: {
+  on: boolean; volume: number; mode: MusicMode; nowPlaying: MusicTrack;
+  onToggle: () => void; onVolume: (pct: number) => void;
+  onModeChange: (mode: MusicMode) => void; onTestTone: () => void;
 }) {
+  const stepMode = (dir: 1 | -1) => {
+    const idx = MUSIC_MODE_ORDER.indexOf(mode);
+    const next = MUSIC_MODE_ORDER[(idx + dir + MUSIC_MODE_ORDER.length) % MUSIC_MODE_ORDER.length] ?? "auto";
+    onModeChange(next);
+  };
+  const modeLabel = mode === "auto" ? `AUTO MIX · ${nowPlaying.short}` : nowPlaying.name;
   return (
-    <div className={`inline-flex shrink-0 flex-wrap items-center gap-1.5 rounded-full border py-1 pl-1 pr-1.5 transition ${
+    <div className={`inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-3xl border py-1 pl-1 pr-1.5 transition sm:rounded-full ${
       on ? "border-fuchsia-400/60 bg-fuchsia-400/10 shadow-[0_0_20px_rgba(217,70,239,0.25)]" : "border hairline"}`}
-      role="group" aria-label="Copyright-free low music control, volume 10 se 20 percent, naya trade tone test">
+      role="group" aria-label="Interesting copyright-free music control — track badlo, volume 10 se 20 percent, naya trade tone test">
       <button type="button" onClick={onToggle} aria-pressed={on}
         aria-label={on
-          ? `Copyright-free low music band karo, abhi ${volume} percent volume par chal raha hai`
-          : `Copyright-free low music chalu karo ${volume} percent volume par — YouTube safe, terminal ke andar banta hai`}
+          ? `Copyright-free music band karo, abhi ${nowPlaying.name} ${volume} percent volume par baj raha hai`
+          : `Copyright-free interesting music chalu karo, ${nowPlaying.name} ${volume} percent volume par — original music, terminal ke andar banta hai`}
         className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-extrabold tracking-[0.1em] transition sm:text-xs ${
           on ? "bg-fuchsia-500 text-white shadow-[0_0_18px_rgba(217,70,239,0.35)] hover:brightness-110"
              : "border hairline text-[var(--dim)] hover:text-[#eaecef]"}`}>
@@ -2798,13 +3249,29 @@ function MusicControl({ on, volume, onToggle, onVolume, onTestTone }: {
         MUSIC {on ? "ON" : "OFF"}
         {on && <Equalizer className="text-white" />}
       </button>
-      <span className="hidden text-[9px] font-extrabold tracking-[0.14em] text-fuchsia-300 min-[1100px]:inline" aria-hidden="true">
+      <span className="inline-flex items-center gap-0.5">
+        <button type="button" onClick={() => stepMode(-1)}
+          aria-label="Pichla music track lagao"
+          className="flex h-7 w-7 items-center justify-center rounded-full border border-fuchsia-400/40 bg-fuchsia-400/10 text-fuchsia-200 transition hover:bg-fuchsia-400/25">
+          <SkipBack size={13} aria-hidden="true" />
+        </button>
+        <span className="max-w-[104px] truncate px-1 text-[10px] font-extrabold tracking-[0.08em] text-fuchsia-200 min-[460px]:max-w-[150px] sm:text-[11px]"
+          aria-label={`Abhi baj raha hai ${nowPlaying.name}${mode === "auto" ? ", auto mix mode mein" : ""}`}>
+          {on ? "♪ " : ""}{modeLabel}
+        </span>
+        <button type="button" onClick={() => stepMode(1)}
+          aria-label="Agla music track lagao"
+          className="flex h-7 w-7 items-center justify-center rounded-full border border-fuchsia-400/40 bg-fuchsia-400/10 text-fuchsia-200 transition hover:bg-fuchsia-400/25">
+          <SkipForward size={13} aria-hidden="true" />
+        </button>
+      </span>
+      <span className="hidden text-[9px] font-extrabold tracking-[0.14em] text-fuchsia-300 min-[1250px]:inline" aria-hidden="true">
         COPYRIGHT-FREE
       </span>
       <input type="range" min={10} max={20} step={1} value={volume}
         onChange={(e) => onVolume(clampMusicVolume(Number(e.target.value)))}
-        aria-label={`Music aur naya trade tone volume, 10 se 20 percent, abhi ${volume} percent`}
-        className="w-16 cursor-pointer accent-fuchsia-400 sm:w-20" />
+        aria-label={`Music volume, 10 se 20 percent, abhi ${volume} percent`}
+        className="w-14 cursor-pointer accent-fuchsia-400 sm:w-20" />
       <span className="font-mono2 text-[11px] font-extrabold text-fuchsia-200" aria-hidden="true">{volume}%</span>
       <button type="button" onClick={onTestTone}
         aria-label={`Naya trade tone test suno ${volume} percent volume par`}
@@ -2812,6 +3279,93 @@ function MusicControl({ on, volume, onToggle, onVolume, onTestTone }: {
         ♪ TONE TEST
       </button>
     </div>
+  );
+}
+
+/** MUSIC BOX — main page par saare tracks ek jagah: jo pasand aaye,
+ *  usi par tap karo, wahi bajega. AUTO MIX khud track badalta rehta hai. */
+function MusicBox({ on, mode, nowPlayingId, onSelectMode }: {
+  on: boolean; mode: MusicMode; nowPlayingId: MusicTrackId;
+  onSelectMode: (mode: MusicMode) => void;
+}) {
+  const nowPlaying = musicTrackById(nowPlayingId);
+  return (
+    <section className="panel panel-magenta mt-4 p-4 sm:p-5" aria-label="Interesting copyright-free music — track choose karo">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="flex h-10 w-10 items-center justify-center rounded-full border border-fuchsia-400/50 bg-fuchsia-400/10 text-fuchsia-300">
+          <Music size={19} aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-display text-base font-extrabold leading-tight sm:text-lg">
+            INTERESTING MUSIC <span className="gold-text">— LOVE TO LISTEN</span>
+          </h2>
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-[var(--dim)]">
+            ORIGINAL MUSIC · KOI GAANA YA SAMPLE NAHI
+          </p>
+        </div>
+        <span className={`ml-auto inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-extrabold tracking-[0.1em] ${
+          on ? "border-fuchsia-400/60 bg-fuchsia-400/15 text-fuchsia-100" : "hairline text-[var(--dim)]"}`}
+          aria-label={on ? `Abhi baj raha hai ${nowPlaying.name}` : "Music abhi band hai"}>
+          {on && <Equalizer className="text-fuchsia-300" />}
+          {on ? `♪ ABHI BAJ RAHA: ${nowPlaying.name}` : "MUSIC BAND HAI — TRACK PAR TAP KARO"}
+        </span>
+      </div>
+      <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        <button type="button" onClick={() => onSelectMode("auto")} aria-pressed={mode === "auto"}
+          aria-label="Auto mix lagao — har 40 se 50 second mein khud agla copyright-free track bajega"
+          className={`rounded-2xl border p-3 text-left transition active:scale-[0.98] ${
+            mode === "auto"
+              ? "border-fuchsia-300 bg-fuchsia-400/20 shadow-[0_0_22px_rgba(217,70,239,0.3)]"
+              : "border-fuchsia-400/50 bg-fuchsia-400/[0.07] hover:border-fuchsia-300/80"}`}>
+          <span className="flex items-center gap-1.5 text-[13px] font-extrabold tracking-wide text-fuchsia-100">
+            <Sparkles size={14} aria-hidden="true" /> AUTO MIX
+          </span>
+          <span className="mt-1 block text-[11px] font-semibold leading-snug text-[var(--dim)]">
+            Saare tracks ek ke baad ek — har ~45s mein khud badlega, boring kabhi nahi
+          </span>
+          {mode === "auto" && (
+            <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-fuchsia-500 px-2 py-0.5 text-[10px] font-extrabold tracking-[0.1em] text-white">
+              {on && <Equalizer className="text-white" />} {on ? `CHAL RAHA · ${nowPlaying.short}` : "SELECTED"}
+            </span>
+          )}
+        </button>
+        {MUSIC_TRACKS.map((t) => {
+          const selected = mode === t.id;
+          const playing = on && nowPlayingId === t.id && (selected || mode === "auto");
+          return (
+            <button key={t.id} type="button" onClick={() => onSelectMode(t.id)} aria-pressed={selected}
+              aria-label={`${t.name} track lagao — ${t.mood}, ${t.bpm} BPM, copyright-free`}
+              className={`rounded-2xl border p-3 text-left transition active:scale-[0.98] ${t.cardClass} ${
+                selected ? "shadow-[0_0_22px_rgba(217,70,239,0.28)] ring-1 ring-white/40" : ""}`}>
+              <span className="flex items-center gap-1.5 text-[13px] font-extrabold tracking-wide text-[#eaecef]">
+                <Music size={14} aria-hidden="true" /> {t.name}
+              </span>
+              <span className="mt-1 block text-[11px] font-semibold leading-snug text-[var(--dim)]">
+                {t.mood}
+              </span>
+              <span className="font-mono2 mt-1.5 block text-[10px] font-extrabold tracking-[0.12em] text-[var(--dim)]">
+                {t.bpm} BPM · ORIGINAL
+              </span>
+              {playing ? (
+                <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-extrabold tracking-[0.1em] ${t.badgeClass}`}>
+                  <Equalizer className="text-white" /> BAJ RAHA HAI
+                </span>
+              ) : selected ? (
+                <span className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-extrabold tracking-[0.1em] ${t.badgeClass}`}>
+                  SELECTED
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-3 text-xs leading-relaxed text-[var(--dim)]">
+        Ye saari music terminal ke andar <span className="font-extrabold text-fuchsia-200">live original banti hai</span> — koi
+        gaana, file ya sample nahi hai, isliye stream ke liye <span className="font-extrabold text-fuchsia-200">copyright-free
+        rakhi gayi hai</span>. Upar wale MUSIC control se volume 10–20% kar sakte ho, aur jab AI naya trade
+        lega to ek pyaari si tone bhi bajegi.
+      </p>
+    </section>
   );
 }
 
@@ -2825,12 +3379,12 @@ function MusicControl({ on, volume, onToggle, onVolume, onTestTone }: {
 const ACTION_HOOKS = [
   "COMMENT KARO — TP PEHLE HIT HOGA YA SL?",
   "APNA COIN COMMENT KARO — KAUN SA COIN SABSE TEZ BHAGEGA?",
-  "$20 SE $40 HOGA? YES YA NO COMMENT KARO",
+  "$20 SE MAIN TARGET $50 HOGA? YES YA NO COMMENT KARO",
   "SABSE TEZ MOVER PAR NAZAR RAKHO — NEXT TRADE WAHIN SE AA SAKTA HAI",
 ];
 function LiveActionBox({ stream = false, items, tokens, trending, heldKeys, moodPct, moodLabel,
   wins, losses, sells, realized, livePnl, nextChartName, nextChartSecs, autoOn,
-  nextPickNames, chartKey, onPickCoin }: {
+  nextPickNames, chartKey, onPickCoin, dailyHook }: {
   stream?: boolean;
   items: OneBoxItem[];
   tokens: Token[];
@@ -2849,6 +3403,7 @@ function LiveActionBox({ stream = false, items, tokens, trending, heldKeys, mood
   nextPickNames: string[];
   chartKey: string;
   onPickCoin: (t: Token) => void;
+  dailyHook?: string;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [hookIdx, setHookIdx] = useState(0);
@@ -2909,7 +3464,7 @@ function LiveActionBox({ stream = false, items, tokens, trending, heldKeys, mood
         <p key={hookIdx} role="status"
           className={`hook-in font-display mt-3 flex items-center justify-center gap-2 rounded-xl border border-fuchsia-400/45 bg-fuchsia-400/[0.08] px-3 py-2.5 text-center font-extrabold leading-snug text-fuchsia-100 ${stream ? "text-base sm:text-lg" : "text-sm sm:text-base"}`}>
           <MessageCircle size={18} className="shrink-0 text-fuchsia-300" aria-hidden="true" />
-          {ACTION_HOOKS[hookIdx]}
+          {hookIdx === 2 && dailyHook ? dailyHook : ACTION_HOOKS[hookIdx]}
         </p>
 
         {/* TP vs SL RACE — kaun pehle hit hoga */}
@@ -3179,12 +3734,45 @@ export function App() {
   const [notice, setNotice] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
   const [aiAmount, setAiAmount] = useState(10);
-  const [coinCount, setCoinCount] = useState(3);
+  /* BALANCE KE HISAAB SE TRADE AMOUNT (compounding): default AUTO —
+   * trade budget live balance (equity) ka % hai. Balance badhega to
+   * trade amount khud badhega, balance ghatega to amount khud chhota
+   * hoga. FIXED mode mein purana fixed $ budget. Choice yaad rehti hai. */
+  const [sizeMode, setSizeMode] = useState<"auto" | "fixed">(() => {
+    try { return window.localStorage.getItem("ai-terminal-size-mode") === "fixed" ? "fixed" : "auto"; } catch { return "auto"; }
+  });
+  const [balancePct, setBalancePct] = useState(() => {
+    try {
+      const v = Number(window.localStorage.getItem("ai-terminal-balance-pct") ?? 50);
+      return [25, 50, 75, 100].includes(v) ? v : 50;
+    } catch { return 50; }
+  });
+  const changeSizeMode = (m: "auto" | "fixed") => {
+    setSizeMode(m);
+    try { window.localStorage.setItem("ai-terminal-size-mode", m); } catch { /* private mode */ }
+  };
+  const changeBalancePct = (v: number) => {
+    setBalancePct(v);
+    try { window.localStorage.setItem("ai-terminal-balance-pct", String(v)); } catch { /* private mode */ }
+  };
+  /* AI AUTO SELECT 4 ON: default ek saath 4 asset auto-choose hote
+   * hain; owner 2/3/4 badal sakta hai, choice yaad rehti hai. */
+  const [coinCount, setCoinCountState] = useState(() => {
+    try {
+      const v = Number(window.localStorage.getItem("ai-terminal-coin-count") ?? 4);
+      return [2, 3, 4].includes(v) ? v : 4;
+    } catch { return 4; }
+  });
+  const setCoinCount = (v: number) => {
+    setCoinCountState(v);
+    try { window.localStorage.setItem("ai-terminal-coin-count", String(v)); } catch { /* private mode */ }
+  };
   const [autoMode, setAutoMode] = useState(() => {
     try { return window.localStorage.getItem("ai-terminal-auto-mode") !== "off"; } catch { return true; }
   });
   const pendingPicksRef = useRef<Token[]>([]);
   const pendingPerCoinRef = useRef(0);
+  const pendingSizeLabelRef = useRef("");
   const lastAutoRef = useRef(0);
   const [confirmAiStart, setConfirmAiStart] = useState(false);
   const [researchStep, setResearchStep] = useState(-1);
@@ -3247,23 +3835,38 @@ export function App() {
   });
   const soundOnRef = useRef(soundOn);
   soundOnRef.current = soundOn;
-  /* COPYRIGHT-FREE LOW MUSIC (default ON, volume 10-20%, default 15%).
-   * Browser autoplay rokta hai, isliye pehle tap/click par khud shuru
-   * ho jata hai. Naya trade tone bhi isi volume par bajta hai. */
+  /* INTERESTING COPYRIGHT-FREE MUSIC (default ON, AUTO MIX, volume
+   * 10-20% default 15%). Browser autoplay rokta hai, isliye pehle
+   * tap/click par khud shuru ho jata hai. Track choice yaad rehti
+   * hai; naya trade tone bhi isi volume par bajta hai. */
   const [musicOn, setMusicOn] = useState(() => {
     try { return window.localStorage.getItem("ai-terminal-music") !== "off"; } catch { return true; }
   });
   const [musicVolume, setMusicVolumeState] = useState(() => {
     try { return clampMusicVolume(Number(window.localStorage.getItem("ai-terminal-music-volume") ?? 15)); } catch { return 15; }
   });
+  const [musicMode, setMusicMode] = useState<MusicMode>(() => {
+    try {
+      const saved = window.localStorage.getItem("ai-terminal-music-track");
+      return isMusicMode(saved) ? saved : "auto";
+    } catch { return "auto"; }
+  });
+  const [nowPlayingId, setNowPlayingId] = useState<MusicTrackId>(() => (musicMode === "auto" ? "lofi" : musicMode));
   const musicOnRef = useRef(musicOn);
   musicOnRef.current = musicOn;
   const musicVolumeRef = useRef(musicVolume);
   musicVolumeRef.current = musicVolume;
+  const musicModeRef = useRef(musicMode);
+  musicModeRef.current = musicMode;
+  /* AUTO MIX mein track badle to screen par naam bhi badal jaye. */
+  useEffect(() => {
+    setMusicTrackListener(setNowPlayingId);
+    return () => setMusicTrackListener(null);
+  }, []);
   useEffect(() => {
     if (!musicOn) { stopMusic(); return; }
-    startMusic(musicVolumeRef.current);
-    const resume = () => { if (musicOnRef.current) startMusic(musicVolumeRef.current); };
+    startMusic(musicVolumeRef.current, musicModeRef.current);
+    const resume = () => { if (musicOnRef.current) startMusic(musicVolumeRef.current, musicModeRef.current); };
     window.addEventListener("pointerdown", resume);
     window.addEventListener("keydown", resume);
     return () => {
@@ -3274,9 +3877,22 @@ export function App() {
   const toggleMusic = () => {
     setMusicOn((v) => {
       try { window.localStorage.setItem("ai-terminal-music", v ? "off" : "on"); } catch { /* private mode */ }
-      if (v) stopMusic(); else startMusic(musicVolumeRef.current);
+      if (v) stopMusic(); else startMusic(musicVolumeRef.current, musicModeRef.current);
       return !v;
     });
+  };
+  /* Track par tap = wahi track turant bajao (music band ho to on bhi). */
+  const selectMusicMode = (mode: MusicMode) => {
+    setMusicMode(mode);
+    musicModeRef.current = mode;
+    if (mode !== "auto") setNowPlayingId(mode);
+    try {
+      window.localStorage.setItem("ai-terminal-music-track", mode);
+      window.localStorage.setItem("ai-terminal-music", "on");
+    } catch { /* private mode */ }
+    setMusicOn(true);
+    musicOnRef.current = true;
+    startMusic(musicVolumeRef.current, mode);
   };
   const changeMusicVolume = (pct: number) => {
     const v = clampMusicVolume(pct);
@@ -3372,6 +3988,16 @@ export function App() {
     return [...tokens, ...assetTokens];
   }, [universe, tokens, cryptoTokens, forexTokens, commodityTokens, assetTokens]);
   const state = useQuery({ queryKey: ["state"], queryFn: () => api.getState({}) });
+  /* Roz 12AM IST balance refresh + naya target unlock. Query har 20s
+   * chalti hai — raat 12 baje page/stream khula ho to naya target
+   * khud unlock hokar dikh jayega; page band ho to 12AM schedule
+   * server par unlock kar deta hai. */
+  const dailyCycle = useQuery({
+    queryKey: ["daily-cycle"],
+    queryFn: () => api.getDailyCycle({}),
+    refetchInterval: 20000,
+    staleTime: 15000,
+  });
   const positions = useMemo(() => state.data?.positions ?? [], [state.data]);
   const positionKeys = useMemo(
     () => positions.filter((p) => p.address).map((p) => keyOf(p.chain, p.address)),
@@ -3756,11 +4382,39 @@ export function App() {
      * Coin ref saath jata hai — alert RE-CLICKABLE rehta hai. */
     if (kind !== "buy") pushNotifRef.current(kind, title, detail, coinRef);
   };
+  /* 12AM unlock detect: din badla (ya page khulne par hi unlock hua) to
+   * bada banner + bell/browser notification. Pehli normal load par
+   * spam nahi — sirf sach mein naya unlock. */
+  const dailyDayRef = useRef<string | null>(null);
+  useEffect(() => {
+    const d = dailyCycle.data;
+    if (!d?.isOwner) return;
+    const prevDay = dailyDayRef.current;
+    dailyDayRef.current = d.dayKey;
+    if (prevDay === d.dayKey) return;
+    if (prevDay === null && !d.refreshed) return;
+    fireEvent("target", "🌙 12AM BALANCE REFRESH — NAYA TARGET UNLOCK! 🔓",
+      `Balance $${d.startBalance.toFixed(2)} refresh hua, aaj ka naya target $${d.targetBalance} unlock (MAIN target — 50/75/100/125 ladder)${d.prevDayKey ? ` · Kal ka target $${d.prevTargetBalance} ${d.prevTargetHit ? "POORA 🏆" : "poora nahi hua"}` : ""}. Agla refresh kal raat 12:00 AM IST.`);
+    void queryClient.invalidateQueries({ queryKey: ["state"] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dailyCycle.data?.dayKey, dailyCycle.data?.refreshed]);
   const priceOfPos = (chain: string, address: string, fallback: number) =>
     (address ? priceMap.get(keyOf(chain, address)) : undefined) ?? fallback;
   const positionsValue = positions.reduce((sum, p) => sum + p.quantity * priceOfPos(p.chain, p.address, p.avgPrice), 0);
   const equity = balance + positionsValue;
   const pnl = equity - (state.data?.startingBalance ?? 20);
+  const dailyStart = dailyCycle.data?.isOwner && dailyCycle.data.startBalance > 0
+    ? dailyCycle.data.startBalance : 20;
+  const dailyTarget = dailyCycle.data?.isOwner && dailyCycle.data.targetBalance > 0
+    ? dailyCycle.data.targetBalance : 50;
+  const dayPnl = equity - dailyStart;
+  const daily: DailyTarget = {
+    start: dailyStart,
+    target: dailyTarget,
+    prevLabel: dailyCycle.data?.prevDayKey
+      ? `KAL $${dailyCycle.data.prevStartBalance.toFixed(2)} → $${dailyCycle.data.prevEndBalance.toFixed(2)} · TARGET $${dailyCycle.data.prevTargetBalance} ${dailyCycle.data.prevTargetHit ? "POORA 🏆" : "POORA NAHI"}`
+      : "",
+  };
   const held = selected
     ? positions.find((p) => keyOf(p.chain, p.address) === tokenKey(selected))
     : undefined;
@@ -3974,11 +4628,37 @@ export function App() {
   const aiPicks = aiPool
     .filter((t) => verdict(t) !== "AVOID" && verifyOf(t).tradeAllowed && !heldAddrs.has(tokenKey(t)))
     .slice(0, coinCount);
-  const effectiveBudget = budgetMode === "wallet" ? walletBudgetUsd : aiAmount;
-  const perCoin = aiPicks.length > 0 ? effectiveBudget / aiPicks.length : 0;
   const challengeStarted = (state.data?.trades.length ?? 0) > 0;
-  const targetEquity = 40;
-  const targetPct = Math.min(100, Math.max(0, (equity / targetEquity) * 100));
+  /* BALANCE KE HISAAB SE SIZE: AUTO mein budget = live balance (equity)
+   * ka balancePct% — $20 par 50% = $10, balance $30 hua to $15, $40 hua
+   * to $20, $100 hua to $50. Cash se zyada kabhi nahi lagega (cap).
+   * Fresh $20 restart par size $20 ke hisaab se banta hai. */
+  const sizingEquity = ownerView ? equity : 20;
+  const sizingCash = ownerView ? balance : 20;
+  const autoBudgetRaw = Math.round(((sizingEquity * balancePct) / 100) * 100) / 100;
+  const challengeBudgetRaw = sizeMode === "auto" ? autoBudgetRaw : aiAmount;
+  const challengeBudget = challengeStarted
+    ? Math.min(challengeBudgetRaw, Math.round(sizingCash * 100) / 100)
+    : challengeBudgetRaw;
+  const freshBudget = sizeMode === "auto" ? Math.round(((20 * balancePct) / 100) * 100) / 100 : aiAmount;
+  const perCoinBudget = challengeBudgetRaw / coinCount;
+  const sizingLabel = sizeMode === "auto"
+    ? `BALANCE KA ${balancePct}%`
+    : `FIXED $${aiAmount}`;
+  const effectiveBudget = budgetMode === "wallet" ? walletBudgetUsd : challengeBudget;
+  const perCoin = aiPicks.length > 0 ? effectiveBudget / aiPicks.length : 0;
+  /* Auto-refill effects price tick par reset na hon, isliye sizing
+   * hamesha ref se latest padha jata hai. */
+  const sizingRef = useRef({ equity: 20, balancePct: 50, sizeMode: "auto" as "auto" | "fixed", aiAmount: 10, coinCount: 4 });
+  sizingRef.current = { equity, balancePct, sizeMode, aiAmount, coinCount };
+  const perCoinFromBalance = () => {
+    const s = sizingRef.current;
+    const total = s.sizeMode === "auto" ? (s.equity * s.balancePct) / 100 : s.aiAmount;
+    return total / s.coinCount;
+  };
+  const targetEquity = dailyTarget;
+  const targetPct = Math.min(100, Math.max(0,
+    dailyTarget > dailyStart ? ((equity - dailyStart) / (dailyTarget - dailyStart)) * 100 : 0));
 
   /* AUTO TRADE CHART LIVE — SET WAIT (10-30 SECOND) PAR: sirf wohi coin
    * chart par ghumenge jo AI ne trade kiye hain (open positions).
@@ -4338,8 +5018,8 @@ export function App() {
           symbol: t.symbol, name: t.name, address: t.address, chain: t.chain,
           amountUsd: Math.round(each * 100) / 100, riskScore: riskScore(t),
           reason: (assetClassOf(t) === "meme"
-            ? `AI AUTO RESEARCH + POST VERIFY: ${verifyOf(t).label}. ${t.name} (${t.symbol}) MEME pick #${i + 1}/${picks.length} — score ${aiScore(t)}/100, momentum ${momentum(t)}/100, risk ${riskScore(t)}/100, liquidity $${fmtK(t.liquidityUsd)}, 1h buys/sells ${t.buysH1}/${t.sellsH1}, age ${fmtAge(t)}. Plan: $${each.toFixed(2)} entry, stop -${planFor(t.chain).stop}%, target +${planFor(t.chain).target}%, time limit ${planFor(t.chain).maxHoldMins} min — zyada time laga to exit + naya trade. CA ${t.address}`
-            : `AI AUTO RESEARCH + VERIFIED SOURCE: ${verifyOf(t).label}. ${t.name} (${t.symbol}) ${CLASS_LABEL[assetClassOf(t)]} pick #${i + 1}/${picks.length} — score ${aiScore(t)}/100, momentum ${momentum(t)}/100, risk ${riskScore(t)}/100, 24h ${fmtPct(t.changeH24, true)}. Plan: $${each.toFixed(2)} entry, stop -${planFor(t.chain).stop}%, target +${planFor(t.chain).target}%, time limit ${planFor(t.chain).maxHoldMins} min.`).slice(0, 400),
+            ? `AI AUTO RESEARCH + POST VERIFY: ${verifyOf(t).label}. ${t.name} (${t.symbol}) MEME pick #${i + 1}/${picks.length} — score ${aiScore(t)}/100, momentum ${momentum(t)}/100, risk ${riskScore(t)}/100, liquidity $${fmtK(t.liquidityUsd)}, 1h buys/sells ${t.buysH1}/${t.sellsH1}, age ${fmtAge(t)}. Size ${pendingSizeLabelRef.current}: $${each.toFixed(2)} entry, stop -${planFor(t.chain).stop}%, target +${planFor(t.chain).target}%, time limit ${planFor(t.chain).maxHoldMins} min — zyada time laga to exit + naya trade. CA ${t.address}`
+            : `AI AUTO RESEARCH + VERIFIED SOURCE: ${verifyOf(t).label}. ${t.name} (${t.symbol}) ${CLASS_LABEL[assetClassOf(t)]} pick #${i + 1}/${picks.length} — score ${aiScore(t)}/100, momentum ${momentum(t)}/100, risk ${riskScore(t)}/100, 24h ${fmtPct(t.changeH24, true)}. Size ${pendingSizeLabelRef.current}: $${each.toFixed(2)} entry, stop -${planFor(t.chain).stop}%, target +${planFor(t.chain).target}%, time limit ${planFor(t.chain).maxHoldMins} min.`).slice(0, 400),
         })),
         resetTo20,
       });
@@ -4362,10 +5042,18 @@ export function App() {
     onError: (e) => { setResearchStep(-1); setNotice(e instanceof Error ? e.message : "AI trade start nahi hua."); },
   });
 
-  const beginResearch = (resetTo20: boolean, picks: Token[] = aiPicks, totalUsd: number = effectiveBudget) => {
+  const beginResearch = (resetTo20: boolean, picks: Token[] = aiPicks, totalUsd?: number) => {
     if (picks.length === 0) { setNotice("Abhi safe AI setup nahi mila, Sir — market refresh karke dobara research chalao."); return; }
+    /* Fresh $20 restart: size naye $20 balance ke hisaab se, purane
+     * bade balance ke hisaab se nahi. Baaki har trade live balance se. */
+    const total = totalUsd ?? (resetTo20 && budgetMode === "challenge" ? freshBudget : effectiveBudget);
     pendingPicksRef.current = picks;
-    pendingPerCoinRef.current = totalUsd / picks.length;
+    pendingPerCoinRef.current = total / picks.length;
+    pendingSizeLabelRef.current = budgetMode === "wallet"
+      ? `wallet balance ka ${walletPct}%`
+      : sizeMode === "auto"
+        ? `balance $${(resetTo20 ? 20 : equity).toFixed(2)} ka ${balancePct}%`
+        : `fixed $${aiAmount} budget`;
     pendingModeRef.current = budgetMode;
     setPendingReset(resetTo20);
     setConfirmAiStart(false);
@@ -4383,13 +5071,15 @@ export function App() {
     const slots = coinCount - positions.length;
     if (slots <= 0) return;
     const picks = aiPicks.slice(0, slots);
-    const each = aiAmount / coinCount;
+    /* Balance ke hisaab se size: balance badha hai to naya trade bhi
+     * bade amount ka, balance ghata hai to chhota — compounding. */
+    const each = perCoinFromBalance();
     const total = Math.min(balance, each * picks.length);
     if (picks.length === 0 || total < 1) return;
     if (Date.now() - lastAutoRef.current < 25000) return;
     const id = setTimeout(() => {
       lastAutoRef.current = Date.now();
-      setNotice(`AUTO MODE, Sir — ${picks.length} khaali slot par AI research karke ${picks.map((t) => t.symbol).join(", ")} mein live trade laga raha hai real price par.`);
+      setNotice(`AUTO MODE, Sir — ${picks.length} khaali slot par AI research karke ${picks.map((t) => t.symbol).join(", ")} mein $${total.toFixed(2)} ka live trade laga raha hai (balance $${sizingRef.current.equity.toFixed(2)} ke hisaab se size) real price par.`);
       beginResearch(false, picks, total);
     }, 6000);
     return () => clearTimeout(id);
@@ -4411,7 +5101,7 @@ export function App() {
         && !heldAddrs.has(tokenKey(t)) && !postTradeTriedRef.current.has(tokenKey(t));
     });
     if (!post) return;
-    const each = Math.min(balance, aiAmount / coinCount);
+    const each = Math.min(balance, perCoinFromBalance());
     if (each < 1) return;
     const id = setTimeout(() => {
       postTradeTriedRef.current.add(tokenKey(post));
@@ -4617,12 +5307,15 @@ export function App() {
             onToggle={toggleAutoChart}
             onWaitChange={changeAutoWait}
           />
-          {/* COPYRIGHT-FREE LOW MUSIC + naya trade tone, volume 10-20% */}
+          {/* INTERESTING COPYRIGHT-FREE MUSIC + naya trade tone */}
           <MusicControl
             on={musicOn}
             volume={musicVolume}
+            mode={musicMode}
+            nowPlaying={musicTrackById(nowPlayingId)}
             onToggle={toggleMusic}
             onVolume={changeMusicVolume}
+            onModeChange={selectMusicMode}
             onTestTone={() => playTradeTone(musicVolume)}
           />
           <button type="button" onClick={() => { void market.refetch(); void cryptoMarket.refetch(); void forexMarket.refetch(); void commodityMarket.refetch(); }} disabled={market.isFetching}
@@ -4678,7 +5371,7 @@ export function App() {
               Jab bhi DexScreener par naya meme coin verified profile post aayega, ya AI koi coin buy/sell karega —
               bada alert card screen par (stream mode mein bhi), yahan history, aur browser notification on ho to phone/PC par bhi.
               <span className="font-extrabold text-amber-200"> Har alert RE-CLICKABLE hai, Sir — neeche kisi bhi alert par baar-baar click karo, wahi alert card / chart phir khul jayega.</span>
-              <span className="font-extrabold text-fuchsia-200"> Upar MUSIC control se copyright-free low music chalega (terminal ke andar banta hai, YouTube claim nahi aayega), volume 10–20% — aur jab AI naya trade lega, ek tone usi volume par bajega. TONE TEST se pehle sun kar check kar lo.</span>
+              <span className="font-extrabold text-fuchsia-200"> Upar MUSIC control se interesting copyright-free music chalega — LOFI LOVE, TRADING PULSE, PIANO DREAM, SYNTHWAVE NIGHT, DESI FUSION ya AUTO MIX (terminal ke andar live original banta hai, koi gaana/sample nahi), volume 10–20% — aur jab AI naya trade lega, ek tone bhi bajega. Neeche MUSIC BOX se apna pasandeeda track choose kar lo, Sir.</span>
             </p>
             {lastAlert && (
               <button type="button" onClick={() => reopenAlert(lastAlert)}
@@ -4779,15 +5472,19 @@ export function App() {
         <OneBox
           ownerView={ownerView}
           equity={equity}
-          pnl={pnl}
+          pnl={dayPnl}
           balance={balance}
           invested={investedTotal}
           positionsValue={positionsValue}
           targetPct={targetPct}
+          daily={daily}
           walletLabel={wallet
             ? `WALLET ${wallet.network.toUpperCase()}${wallet.balance !== null ? ` · ${wallet.balance.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${wallet.nativeSymbol}` : ""}${walletUsd !== null ? ` ≈ $${walletUsd.toFixed(2)}` : ""}`
             : "WALLET CONNECT NAHI — $20 CHALLENGE LIVE HAI"}
           recordLabel={`RECORD: ${closedStats.buys} BUY · ${closedStats.sells} SELL${closedStats.sells > 0 ? ` · ${closedStats.wins} WIN / ${closedStats.losses} LOSS · CLOSED P&L ${closedStats.realized >= 0 ? "+" : "−"}$${Math.abs(closedStats.realized).toFixed(2)}` : ""} · MOOD ${moodLabel} ${moodPct}%`}
+          sizingLabel={sizeMode === "auto"
+            ? `NEXT TRADE SIZE: BALANCE $${sizingEquity.toFixed(2)} KA ${balancePct}% = $${challengeBudget.toFixed(2)} ($${(challengeBudget / coinCount).toFixed(2)}/COIN)${challengeBudget < challengeBudgetRaw ? ` · CASH CAP (SIZE $${challengeBudgetRaw.toFixed(2)})` : ""} — BALANCE BADHEGA, TRADE AMOUNT BHI BADHEGA`
+            : `NEXT TRADE SIZE: FIXED $${aiAmount} ($${perCoinBudget.toFixed(2)}/COIN)`}
           items={oneBoxItems}
           nextPicks={nextWaitingPicks}
           status={streamStatus}
@@ -4815,10 +5512,19 @@ export function App() {
             nextChartSecs={autoSecsLeft}
             autoOn={autoSpotlight}
             nextPickNames={nextWaitingPicks.map(({ t }) => `${t.name} (${t.symbol})`)}
+            dailyHook={`AAJ $${dailyStart.toFixed(2)} SE $${dailyTarget} HOGA? YES YA NO COMMENT KARO`}
             chartKey={selected ? tokenKey(selected) : ""}
             onPickCoin={(t) => showChartRight(t)}
           />
         </div>
+
+        {/* MUSIC BOX — interesting copyright-free tracks, tap = wahi bajega */}
+        <MusicBox
+          on={musicOn}
+          mode={musicMode}
+          nowPlayingId={nowPlayingId}
+          onSelectMode={selectMusicMode}
+        />
 
         {/* AI $20 real challenge — research + live trade at real prices */}
         <section className="panel panel-gold panel-violet hero-bg scan-sweep rise rise-1 relative mt-4 overflow-hidden p-4 sm:p-6" aria-label="AI 20 dollar real live trade">
@@ -4884,9 +5590,9 @@ export function App() {
                       <span className={pnl >= 0 ? "arrow-bounce" : "arrow-bounce-down"} aria-hidden="true">{pnl >= 0 ? "▲" : "▼"}</span>{" "}
                       <TweenMoney value={pnl} signed /> (<TweenPct value={(pnl / 20) * 100} />) · Cash ${balance.toFixed(2)}
                     </p>
-                    <div className="mt-3" aria-label={`Challenge progress toward 40 dollars: ${targetPct.toFixed(0)} percent`}>
+                    <div className="mt-3" aria-label={`Aaj ke target ${dailyTarget} dollar tak progress: ${targetPct.toFixed(0)} percent`}>
                       <div className="flex justify-between text-[10px] font-bold tracking-[0.16em] text-[var(--dim)]">
-                        <span>$20 START</span><span>TARGET $40</span>
+                        <span>12AM ${dailyStart.toFixed(2)}</span><span>AAJ KA TARGET ${dailyTarget} 🔓</span>
                       </div>
                       <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-white/5">
                         <div className="shimmer-sweep h-full rounded-full bg-[#0ecb81] transition-all duration-1000" style={{ width: `${targetPct}%` }} />
@@ -4895,14 +5601,14 @@ export function App() {
                   </>
                 )}
 
-                <p className="mt-4 text-[11px] font-bold tracking-[0.2em] text-[var(--dim)]">EK SAATH KITNE ASSET? (AUTO CHOOSE)</p>
+                <p className="mt-4 text-[11px] font-bold tracking-[0.2em] text-[var(--dim)]">AI AUTO SELECT — EK SAATH KITNE ASSET? <span className="text-emerald-300">({coinCount} ON ✓)</span></p>
                 <div className="mt-1.5 grid grid-cols-3 gap-1.5" role="group" aria-label="How many assets AI trades at one time">
                   {[2, 3, 4].map((v) => (
                     <button key={v} type="button" onClick={() => setCoinCount(v)} aria-pressed={coinCount === v}
                       aria-label={`AI trades ${v} assets at one time`}
                       className={`font-mono2 rounded-lg py-2 text-sm font-bold transition ${
                         coinCount === v ? "bg-[#f0b90b] text-[#1a1405] shadow-[0_0_18px_rgba(240,185,11,0.17)]" : "border hairline text-[var(--dim)] hover:text-[#eaecef]"}`}>
-                      {v} ASSET
+                      {v} ASSET{coinCount === v ? " ON ✓" : ""}
                     </button>
                   ))}
                 </div>
@@ -4925,17 +5631,67 @@ export function App() {
 
                 {budgetMode === "challenge" ? (
                   <>
-                    <p className="mt-4 text-[11px] font-bold tracking-[0.2em] text-[var(--dim)]">TOTAL AI BUDGET ($) — SAB PICKS MEIN BATEGA</p>
-                    <div className="mt-1.5 grid grid-cols-4 gap-1.5" role="group" aria-label="AI trade size in dollars">
-                      {[5, 10, 15, 20].map((v) => (
-                        <button key={v} type="button" onClick={() => setAiAmount(v)} aria-pressed={aiAmount === v}
-                          aria-label={`AI trade size ${v} dollars`}
-                          className={`font-mono2 rounded-lg py-2 text-sm font-bold transition ${
-                            aiAmount === v ? "bg-[#f0b90b] text-[#1a1405] shadow-[0_0_18px_rgba(240,185,11,0.17)]" : "border hairline text-[var(--dim)] hover:text-[#eaecef]"}`}>
-                          ${v}
-                        </button>
-                      ))}
+                    <p className="mt-4 text-[11px] font-bold tracking-[0.2em] text-[var(--dim)]">TRADE AMOUNT KAISE BANE?</p>
+                    <div className="mt-1.5 grid grid-cols-2 gap-1.5" role="group" aria-label="Trade amount balance ke hisaab se ya fixed">
+                      <button type="button" onClick={() => changeSizeMode("auto")} aria-pressed={sizeMode === "auto"}
+                        aria-label="Trade amount balance ke hisaab se auto badhega"
+                        className={`rounded-lg px-2 py-2.5 text-xs font-extrabold tracking-wide transition ${
+                          sizeMode === "auto" ? "bg-[#0ecb81] text-emerald-950 shadow-[0_0_18px_rgba(14,203,129,0.2)]" : "border border-emerald-400/40 text-emerald-200 hover:bg-emerald-400/10"}`}>
+                        📈 BALANCE KE HISAAB SE
+                        <span className="block text-[10px] font-bold opacity-80">BALANCE BADHA = AMOUNT BADHA</span>
+                      </button>
+                      <button type="button" onClick={() => changeSizeMode("fixed")} aria-pressed={sizeMode === "fixed"}
+                        aria-label="Trade amount fixed dollars"
+                        className={`rounded-lg px-2 py-2.5 text-xs font-extrabold tracking-wide transition ${
+                          sizeMode === "fixed" ? "bg-[#f0b90b] text-[#1a1405] shadow-[0_0_18px_rgba(240,185,11,0.17)]" : "border hairline text-[var(--dim)] hover:text-[#eaecef]"}`}>
+                        FIXED $
+                        <span className="block text-[10px] font-bold opacity-80">HAR TRADE EK JITNA</span>
+                      </button>
                     </div>
+                    {sizeMode === "auto" ? (
+                      <>
+                        <p className="mt-3 text-[11px] font-bold tracking-[0.2em] text-[var(--dim)]">
+                          BALANCE KA KITNA % TRADE MEIN? (ABHI BALANCE ${sizingEquity.toFixed(2)}{ownerView ? "" : " FRESH START"})
+                        </p>
+                        <div className="mt-1.5 grid grid-cols-4 gap-1.5" role="group" aria-label="Balance ka kitna percent AI trade mein lagega">
+                          {[25, 50, 75, 100].map((v) => (
+                            <button key={v} type="button" onClick={() => changeBalancePct(v)} aria-pressed={balancePct === v}
+                              aria-label={`Trade amount balance ka ${v} percent, abhi ${((sizingEquity * v) / 100).toFixed(2)} dollars`}
+                              className={`font-mono2 rounded-lg px-1 py-2 text-sm font-bold transition ${
+                                balancePct === v ? "bg-[#0ecb81] text-emerald-950 shadow-[0_0_18px_rgba(14,203,129,0.2)]" : "border hairline text-[var(--dim)] hover:text-[#eaecef]"}`}>
+                              {v}%
+                              <span className="block text-[10px] font-semibold opacity-80">${((sizingEquity * v) / 100).toFixed(2)}</span>
+                            </button>
+                          ))}
+                        </div>
+                        <div className="font-mono2 mt-2 grid grid-cols-4 gap-1.5 text-center" aria-label="Balance badhne par trade amount kitna hoga">
+                          {[20, 30, 40, 100].map((b) => (
+                            <div key={b} className={`rounded-lg border px-1 py-1.5 ${sizingEquity >= b ? "border-emerald-400/60 bg-emerald-400/[0.1]" : "hairline bg-black/20"}`}>
+                              <p className="text-[9px] font-extrabold tracking-[0.1em] text-[var(--dim)]">BALANCE ${b}</p>
+                              <p className="text-xs font-extrabold text-emerald-300">→ ${((b * balancePct) / 100).toFixed(0)} TRADE</p>
+                            </div>
+                          ))}
+                        </div>
+                        <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--dim)]">
+                          Balance badhega to har naya trade khud bade amount ka hoga, balance ghatega to amount khud
+                          chhota ho jayega — profit compound hoga, loss mein risk kam hoga. Cash se zyada kabhi nahi lagega.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="mt-3 text-[11px] font-bold tracking-[0.2em] text-[var(--dim)]">TOTAL AI BUDGET ($) — SAB PICKS MEIN BATEGA</p>
+                        <div className="mt-1.5 grid grid-cols-4 gap-1.5" role="group" aria-label="AI trade size in dollars">
+                          {[5, 10, 15, 20].map((v) => (
+                            <button key={v} type="button" onClick={() => setAiAmount(v)} aria-pressed={aiAmount === v}
+                              aria-label={`AI trade size ${v} dollars`}
+                              className={`font-mono2 rounded-lg py-2 text-sm font-bold transition ${
+                                aiAmount === v ? "bg-[#f0b90b] text-[#1a1405] shadow-[0_0_18px_rgba(240,185,11,0.17)]" : "border hairline text-[var(--dim)] hover:text-[#eaecef]"}`}>
+                              ${v}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
                   </>
                 ) : (
                   <>
@@ -4967,7 +5723,9 @@ export function App() {
                 <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--dim)]">
                   {budgetMode === "wallet"
                     ? <>Wallet balance ka {walletPct}% = <span className="font-mono2 font-bold text-emerald-300">${walletBudgetUsd.toFixed(2)}</span> budget {coinCount} picks mein batega</>
-                    : <>${aiAmount} budget {coinCount} picks mein batega</>}
+                    : sizeMode === "auto"
+                      ? <>Balance <span className="font-mono2 font-bold text-[#fcd535]">${sizingEquity.toFixed(2)}</span> ka {balancePct}% = <span className="font-mono2 font-bold text-emerald-300">${challengeBudgetRaw.toFixed(2)}</span> budget {coinCount} picks mein batega{challengeBudget < challengeBudgetRaw ? <> (cash ${balance.toFixed(2)} hai, isliye abhi <span className="font-mono2 font-bold text-[#fcd535]">${challengeBudget.toFixed(2)}</span> lagega)</> : null}</>
+                      : <>Fixed ${aiAmount} budget {coinCount} picks mein batega</>}
                   {perCoin > 0 ? <> — abhi <span className="font-mono2 font-bold text-[#fcd535]">${perCoin.toFixed(2)} per pick</span> ({aiPicks.map((t) => t.symbol).join(" + ")})</> : null}.
                   Har class ka apna plan: meme SL −12%/TP +30% · crypto −7%/+15% · commodity −4%/+8% · forex −1.2%/+2.5%.
                   {budgetMode === "wallet" ? " Final trade wallet mein tum sign karoge." : " Auto-exit live."}
@@ -5014,7 +5772,7 @@ export function App() {
                   <div className="mt-4 rounded-2xl border border-amber-400/40 bg-amber-400/[0.06] p-3.5">
                     <p className="text-sm font-semibold leading-relaxed">
                       Fresh $20 se start hoga, Sir — purana trade record clear ho jayega.
-                      AI research karke top {coinCount} asset auto-choose karega ({universe === "all" ? "meme + crypto + forex + commodity" : CLASS_LABEL[universe]}) aur ${aiAmount} budget sab mein baant ke real price par ek saath trade lega. Confirm?
+                      AI research karke top {coinCount} asset auto-choose karega ({universe === "all" ? "meme + crypto + forex + commodity" : CLASS_LABEL[universe]}) aur ${freshBudget.toFixed(2)} budget ({sizeMode === "auto" ? `fresh $20 balance ka ${balancePct}% — aage balance badhne par trade amount bhi khud badhega` : "fixed"}) sab mein baant ke real price par ek saath trade lega. Confirm?
                     </p>
                     <div className="mt-3 flex gap-2">
                       <button type="button" onClick={() => beginResearch(true)}
@@ -5029,12 +5787,12 @@ export function App() {
                   <>
                     <button type="button"
                       disabled={aiPicks.length < 2 || startAi.isPending || (budgetMode === "challenge"
-                        ? !ownerView || (challengeStarted && aiAmount > balance)
+                        ? !ownerView || (challengeStarted && challengeBudget < 2)
                         : !wallet?.connected || walletBudgetUsd < 1)}
                       onClick={() => (budgetMode === "wallet" || challengeStarted ? beginResearch(false) : setConfirmAiStart(true))}
                       aria-label={budgetMode === "wallet"
                         ? `AI research karke wallet balance se ${aiPicks.length} picks ready karo`
-                        : challengeStarted ? `AI research and take next real trade of ${aiAmount} dollars` : `Start 20 dollar real AI trade of ${aiAmount} dollars`}
+                        : challengeStarted ? `AI research and take next real trade of ${challengeBudget.toFixed(2)} dollars, ${sizingLabel.toLowerCase()}` : `Start 20 dollar real AI trade of ${freshBudget.toFixed(2)} dollars`}
                       className="btn-gold btn-pulse font-display mt-4 flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-base font-extrabold tracking-wide disabled:opacity-40">
                       <Play size={18} />
                       {market.isPending && universeTokens.length === 0
@@ -5046,8 +5804,8 @@ export function App() {
                               ? `AI PICKS READY KARO ${aiPicks.length} · $${walletBudgetUsd.toFixed(2)}`
                               : "WALLET CONNECT KARO PHIR AI TRADE"
                             : challengeStarted
-                              ? `AI AUTO TRADE ${aiPicks.length} ASSET · $${aiAmount}`
-                              : `START $20 · AI AUTO ${aiPicks.length} ASSET · $${aiAmount}`}
+                              ? `AI AUTO TRADE ${aiPicks.length} ASSET · $${challengeBudget.toFixed(2)}`
+                              : `START $20 · AI AUTO ${aiPicks.length} ASSET · $${freshBudget.toFixed(2)}`}
                     </button>
                     {budgetMode === "challenge" && challengeStarted && ownerView && (
                       <button type="button" onClick={() => setConfirmAiStart(true)} disabled={startAi.isPending}
@@ -5060,9 +5818,9 @@ export function App() {
                         Guest view hai, Sir — AI research ranking dikh rahi hai, $20 live trade sirf owner start kar sakta hai.
                       </p>
                     )}
-                    {budgetMode === "challenge" && ownerView && challengeStarted && aiAmount > balance && (
+                    {budgetMode === "challenge" && ownerView && challengeStarted && challengeBudget < 2 && (
                       <p className="mt-2 text-xs font-semibold text-rose-300">
-                        Cash ${balance.toFixed(2)} hi bacha hai — chhota trade size chuno ya position sell karo.
+                        Cash ${balance.toFixed(2)} hi bacha hai — position sell hote hi balance ke hisaab se naya trade lagega.
                       </p>
                     )}
                   </>
@@ -6222,18 +6980,27 @@ export function App() {
                   aria-label="Trade amount in dollars at real price"
                   className="font-mono2 w-full rounded-xl border hairline bg-[#0e1219]/40 py-3 pl-8 pr-3.5 text-lg font-semibold outline-none focus:border-[#f0b90b]/70 focus:shadow-[0_0_0_3px_rgba(240,185,11,0.14)]" />
               </div>
-              <div className="mt-2 grid grid-cols-5 gap-1.5">
-                {[2, 5, 10, 20].map((v) => (
-                  <button key={v} type="button" onClick={() => setAmount(String(v))} aria-label={`Set amount ${v} dollars`}
-                    className={`font-mono2 rounded-lg py-1.5 text-xs font-semibold transition ${
-                      amountNum === v ? "bg-[#0ecb81] text-emerald-950 shadow-[0_0_16px_rgba(14,203,129,0.17)]" : "border hairline text-[var(--dim)] hover:text-[#eaecef]"}`}>
-                    ${v}
-                  </button>
-                ))}
-                <button type="button" onClick={() => setAmount(String(Math.max(Math.floor(balance), 1)))}
+              <p className="mt-2 text-[10px] font-bold tracking-[0.16em] text-[var(--dim)]">
+                BALANCE ${sizingEquity.toFixed(2)} KE % SE — BALANCE BADHA TO AMOUNT BHI BADHA
+              </p>
+              <div className="mt-1.5 grid grid-cols-5 gap-1.5">
+                {[10, 25, 50, 75].map((v) => {
+                  const amt = Math.round(Math.min(sizingCash, (sizingEquity * v) / 100) * 100) / 100;
+                  return (
+                    <button key={v} type="button" onClick={() => setAmount(String(amt))}
+                      aria-label={`Set amount balance ka ${v} percent, ${amt.toFixed(2)} dollars`}
+                      className={`font-mono2 rounded-lg px-0.5 py-1.5 text-xs font-semibold transition ${
+                        Math.abs(amountNum - amt) < 0.005 && amt > 0 ? "bg-[#0ecb81] text-emerald-950 shadow-[0_0_16px_rgba(14,203,129,0.17)]" : "border hairline text-[var(--dim)] hover:text-[#eaecef]"}`}>
+                      {v}%
+                      <span className="block text-[10px] font-semibold opacity-80">${amt.toFixed(2)}</span>
+                    </button>
+                  );
+                })}
+                <button type="button" onClick={() => setAmount(String(Math.max(Math.floor(sizingCash * 100) / 100, 1)))}
                   aria-label="Use full cash balance"
-                  className="font-mono2 rounded-lg border border-[#f0b90b]/40 py-1.5 text-xs font-bold text-[#5b8def] transition hover:bg-[#f0b90b]/10">
+                  className="font-mono2 rounded-lg border border-[#f0b90b]/40 px-0.5 py-1.5 text-xs font-bold text-[#5b8def] transition hover:bg-[#f0b90b]/10">
                   MAX
+                  <span className="block text-[10px] font-semibold opacity-80">${sizingCash.toFixed(2)}</span>
                 </button>
               </div>
               {ownerView && amountNum > balance && <p className="mt-2 text-xs font-semibold text-rose-300">Cash se zyada hai (${balance.toFixed(0)} available).</p>}
@@ -6716,7 +7483,7 @@ export function App() {
                     AI TRADING <span className="gold-text">LIVE</span>
                   </h2>
                   <p className="mt-1 hidden text-[11px] font-extrabold tracking-[0.22em] text-[var(--dim)] 2xl:block">
-                    $20 SE $40? AI KHUD TRADE KAR RAHA HAI — LIVE DEKHO · MEME · CRYPTO · FOREX · GOLD
+                    {`AAJ $${dailyStart.toFixed(2)} SE TARGET $${dailyTarget}? ROZ 12AM NAYA TARGET UNLOCK — AI KHUD TRADE KAR RAHA HAI`}
                   </p>
                 </div>
                 <StreamSessionTimer />
@@ -6737,13 +7504,16 @@ export function App() {
                   onToggle={toggleAutoChart}
                   onWaitChange={changeAutoWait}
                 />
-                {/* Stream par bhi wahi music control — copyright-free low
-                    music + naya trade tone 10-20% volume par */}
+                {/* Stream par bhi wahi music control — interesting
+                    copyright-free tracks, audience ko naam bhi dikhta hai */}
                 <MusicControl
                   on={musicOn}
                   volume={musicVolume}
+                  mode={musicMode}
+                  nowPlaying={musicTrackById(nowPlayingId)}
                   onToggle={toggleMusic}
                   onVolume={changeMusicVolume}
+                  onModeChange={selectMusicMode}
                   onTestTone={() => playTradeTone(musicVolume)}
                 />
                 {/* RE-CLICKABLE alert stream par bhi: band ho gaya alert
@@ -6787,15 +7557,19 @@ export function App() {
                 stream
                 ownerView={ownerView}
                 equity={equity}
-                pnl={pnl}
+                pnl={dayPnl}
                 balance={balance}
                 invested={investedTotal}
                 positionsValue={positionsValue}
                 targetPct={targetPct}
+                daily={daily}
                 walletLabel={wallet
                   ? `WALLET ${wallet.network.toUpperCase()}${wallet.balance !== null ? ` · ${wallet.balance.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${wallet.nativeSymbol}` : ""}${walletUsd !== null ? ` ≈ $${walletUsd.toFixed(2)}` : ""} · ADDRESS HIDDEN`
                   : "WALLET CONNECT NAHI — $20 CHALLENGE LIVE HAI · STREAM SAFE"}
                 recordLabel={`RECORD: ${closedStats.buys} BUY · ${closedStats.sells} SELL${closedStats.sells > 0 ? ` · ${closedStats.wins} WIN / ${closedStats.losses} LOSS · CLOSED P&L ${closedStats.realized >= 0 ? "+" : "−"}$${Math.abs(closedStats.realized).toFixed(2)}` : ""} · MOOD ${moodLabel} ${moodPct}%`}
+          sizingLabel={sizeMode === "auto"
+            ? `NEXT TRADE SIZE: BALANCE $${sizingEquity.toFixed(2)} KA ${balancePct}% = $${challengeBudget.toFixed(2)} ($${(challengeBudget / coinCount).toFixed(2)}/COIN)${challengeBudget < challengeBudgetRaw ? ` · CASH CAP (SIZE $${challengeBudgetRaw.toFixed(2)})` : ""} — BALANCE BADHEGA, TRADE AMOUNT BHI BADHEGA`
+            : `NEXT TRADE SIZE: FIXED $${aiAmount} ($${perCoinBudget.toFixed(2)}/COIN)`}
           items={oneBoxItems}
                 nextPicks={nextWaitingPicks}
                 status={streamStatus}
@@ -7070,7 +7844,7 @@ export function App() {
                       <div className="mt-4 rounded-2xl border border-amber-400/40 bg-amber-400/[0.06] p-3.5">
                         <p className="text-sm font-semibold leading-relaxed sm:text-base">
                           Fresh $20 se start hoga, Sir — AI top {coinCount} asset auto-choose karke
-                          ${aiAmount} budget real price par lagayega. Confirm?
+                          ${freshBudget.toFixed(2)} budget ({sizeMode === "auto" ? `fresh $20 ka ${balancePct}%` : "fixed"}) real price par lagayega. Balance badhne par trade amount bhi khud badhega. Confirm?
                         </p>
                         <div className="mt-3 flex gap-2">
                           <button type="button" onClick={() => { setStreamConfirm(false); beginResearch(true); }}
@@ -7086,7 +7860,7 @@ export function App() {
                     ) : (
                       <button type="button"
                         disabled={aiPicks.length < 2 || startAi.isPending || (budgetMode === "challenge"
-                          ? !ownerView || (challengeStarted && aiAmount > balance)
+                          ? !ownerView || (challengeStarted && challengeBudget < 2)
                           : !wallet?.connected || walletBudgetUsd < 1)}
                         onClick={() => (budgetMode === "wallet" || challengeStarted ? beginResearch(false) : setStreamConfirm(true))}
                         aria-label="Stream se AI auto trade start karo"
@@ -7097,10 +7871,15 @@ export function App() {
                           : budgetMode === "wallet"
                             ? `AI PICKS READY ${aiPicks.length} · $${walletBudgetUsd.toFixed(2)}`
                             : challengeStarted
-                              ? `AI AUTO TRADE ${aiPicks.length} ASSET · $${aiAmount}`
+                              ? `AI AUTO TRADE ${aiPicks.length} ASSET · $${challengeBudget.toFixed(2)}`
                               : `START $20 · AI AUTO ${aiPicks.length} ASSET`}
                       </button>
                     )}
+                    <p className="font-mono2 mt-2.5 rounded-xl border border-emerald-400/50 bg-emerald-400/[0.1] px-3 py-2 text-center text-xs font-extrabold leading-snug text-emerald-200 sm:text-sm">
+                      {sizeMode === "auto"
+                        ? <>📈 TRADE SIZE: BALANCE ${sizingEquity.toFixed(2)} KA {balancePct}% = ${challengeBudget.toFixed(2)}{challengeBudget < challengeBudgetRaw ? ` (CASH CAP, SIZE $${challengeBudgetRaw.toFixed(2)})` : ""} · BALANCE BADHEGA, TRADE AMOUNT BHI BADHEGA</>
+                        : <>TRADE SIZE: FIXED ${aiAmount} HAR TRADE</>}
+                    </p>
                     <p className="mt-2 text-center text-[11px] font-bold tracking-[0.14em] text-[var(--dim)] sm:text-xs">
                       AUTO MODE {autoMode ? "ON — SLOT KHAALI = AI KHUD NAYA VERIFIED TRADE" : "OFF"} · TP/SL + TIME AUTO-EXIT LIVE
                     </p>
@@ -7125,6 +7904,7 @@ export function App() {
                     nextChartSecs={autoSecsLeft}
                     autoOn={autoSpotlight}
                     nextPickNames={nextWaitingPicks.map(({ t }) => `${t.name} (${t.symbol})`)}
+                    dailyHook={`AAJ $${dailyStart.toFixed(2)} SE $${dailyTarget} HOGA? YES YA NO COMMENT KARO`}
                     chartKey={selected ? tokenKey(selected) : ""}
                     onPickCoin={(t) => { pick(t); setAutoSpotlight(false); }}
                   />
@@ -7132,8 +7912,8 @@ export function App() {
               </div>
 
               <div className="mt-3 grid shrink-0 gap-2.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-stretch">
-                <StreamAudienceBanner />
-                <StreamPollStrip />
+                <StreamAudienceBanner dailyStart={dailyStart} dailyTarget={dailyTarget} />
+                <StreamPollStrip dailyStart={dailyStart} dailyTarget={dailyTarget} />
               </div>
 
               {/* Bottom live ticker */}

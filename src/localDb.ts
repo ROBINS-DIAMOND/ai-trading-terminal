@@ -12,7 +12,7 @@ function load(): Record<string, Row[]> {
       return data;
     }
   } catch {}
-  return { account: [], trades: [], decisions: [], watchCoins: [] };
+  return { account: [], trades: [], decisions: [], watchCoins: [], dailyCycles: [] };
 }
 let store = load();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} }
@@ -26,6 +26,7 @@ export const schema = {
   trades: table("trades", ["id", "symbol", "name", "address", "chain", "side", "amountUsd", "price", "quantity", "createdAt"]),
   decisions: table("decisions", ["id", "symbol", "verdict", "reason", "riskScore", "createdAt"]),
   watchCoins: table("watchCoins", ["id", "address", "chain", "symbol", "name", "createdAt"]),
+  dailyCycles: table("dailyCycles", ["id", "dayKey", "startBalance", "targetBalance", "prevDayKey", "prevStartBalance", "prevEndBalance", "prevTargetBalance", "prevTargetHit", "createdAt"]),
 };
 export const eq = (col: any, val: any) => ({ col, val });
 export const asc = (col: any) => ({ col, dir: 1 });
@@ -53,10 +54,11 @@ function insertOp(name: string, values: Row) {
 function updateOp(name: string, values: Row) {
   let cond: any = null;
   const run = () => {
-    for (const r of store[name] ?? []) if (!cond || r[cond.col.__field] === cond.val) Object.assign(r, values);
-    save(); return [];
+    const updated: Row[] = [];
+    for (const r of store[name] ?? []) if (!cond || r[cond.col.__field] === cond.val) { Object.assign(r, values); updated.push(r); }
+    save(); return updated;
   };
-  const op: any = { where(c: any) { cond = c; return op; }, then: (res: any, rej: any) => Promise.resolve().then(run).then(res, rej), __run: run };
+  const op: any = { where(c: any) { cond = c; return op; }, returning: async () => run(), then: (res: any, rej: any) => Promise.resolve().then(run).then(res, rej), __run: run };
   return op;
 }
 function deleteOp(name: string) {

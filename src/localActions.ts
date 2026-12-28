@@ -11,6 +11,7 @@ function isOwner(ctx: Ctx): boolean {
 }
 const OWNER_ONLY = "Ye trading account sirf terminal owner ke liye hai, Sir — guest view mein sirf live real market data dikhta hai.";
 const DEX_API = "https://api.dexscreener.com";
+
 // Standalone build: Yahoo Finance blocks browser CORS, so retry via a public CORS proxy.
 const _fetch = window.fetch.bind(window);
 async function fetch(input: any, init?: any): Promise<Response> {
@@ -22,6 +23,7 @@ async function fetch(input: any, init?: any): Promise<Response> {
     throw e;
   }
 }
+
 
 /* ---------------- Real market data (DexScreener public API) ---------------- */
 
@@ -738,6 +740,134 @@ async function loadState(ctx: Ctx) {
   };
 }
 
+/* ---------------- Roz 12AM balance refresh + naya MAIN target unlock ----------------
+ * Har raat 12:00 AM IST par live balance (cash + open positions ki live
+ * value) snapshot hota hai aur usi balance ke hisaab se naya target
+ * unlock hota hai — lekin target hamesha MAIN number par hota hai:
+ * 50, 75, 100, 125, 150... (25 ki ladder). Balance x 2 ko sabse paas
+ * wale main number par snap karte hain ($20 → $50, $25.47 → $50,
+ * $37 → $75, $50 → $100, $62.50 → $125) — $50.94 jaisa odd target
+ * kabhi nahi. Balance badha to target agli main seedhi par, ghata to
+ * usi hisaab se — roz fresh challenge. Ek IST din mein ek hi unlock
+ * (day_key unique); schedule (12AM cron) page band ho tab bhi unlock
+ * kar deta hai, aur page khulne par getDailyCycle bhi naye din ka
+ * unlock pakad leta hai. Purana odd target stored ho to wahi din main
+ * number par theek ho jata hai. */
+function mainTargetFor(balance: number): number {
+  if (!(balance > 0)) return 50;
+  let target = Math.max(50, Math.round((balance * 2) / 25) * 25);
+  while (target <= balance) target += 25;
+  return target;
+}
+function isMainTarget(target: number): boolean {
+  return target >= 50 && target % 25 === 0;
+}
+function istDayKey(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(now);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+function msToNextIstMidnight(now = Date.now()): number {
+  const DAY = 86400000;
+  const ist = now + 5.5 * 3600000; // IST = UTC+5:30, DST nahi hota
+  return DAY - (ist % DAY);
+}
+async function liveEquity(ctx: Ctx): Promise<number> {
+  const state = await loadState(ctx);
+  const values = await Promise.all(state.positions.map(async (p) => {
+    try {
+      const tok = p.address ? await liveTokenFor(p.address, p.chain) : null;
+      return tok && tok.priceUsd > 0 ? p.quantity * tok.priceUsd : p.costUsd;
+    } catch {
+      return p.costUsd;
+    }
+  }));
+  return state.balance + values.reduce((s, v) => s + v, 0);
+}
+async function ensureDailyCycle(ctx: Ctx) {
+  const db = ctx.db<typeof schema>();
+  const today = istDayKey();
+  const existing = await db.select().from(schema.dailyCycles)
+    .where(eq(schema.dailyCycles.dayKey, today));
+  if (existing[0]) {
+    /* Purana odd target (jaise $51) stored hai to aaj ka target abhi
+     * main number (50/75/100/125) par theek kar do — focus main par. */
+    if (!isMainTarget(existing[0].targetBalance)) {
+      const fixedTarget = mainTargetFor(existing[0].startBalance);
+      const [updated] = await db.update(schema.dailyCycles)
+        .set({ targetBalance: fixedTarget })
+        .where(eq(schema.dailyCycles.dayKey, today))
+        .returning();
+      if (updated) {
+        ctx.invalidateQueries();
+        return { cycle: updated, refreshed: true };
+      }
+    }
+    return { cycle: existing[0], refreshed: false };
+  }
+  const startBalance = Math.round((await liveEquity(ctx)) * 100) / 100;
+  const targetBalance = mainTargetFor(startBalance);
+  const prevRows = await db.select().from(schema.dailyCycles)
+    .orderBy(desc(schema.dailyCycles.id)).limit(1);
+  const prev = prevRows[0];
+  try {
+    const [created] = await db.insert(schema.dailyCycles).values({
+      dayKey: today,
+      startBalance,
+      targetBalance,
+      prevDayKey: prev?.dayKey ?? "",
+      prevStartBalance: prev?.startBalance ?? 0,
+      prevEndBalance: prev ? startBalance : 0,
+      prevTargetBalance: prev?.targetBalance ?? 0,
+      prevTargetHit: prev && startBalance >= prev.targetBalance ? 1 : 0,
+    }).returning();
+    if (!created) throw new Error("daily cycle create failed");
+    await db.insert(schema.decisions).values({
+      symbol: "DAILY",
+      verdict: "TARGET UNLOCK",
+      reason: `12AM balance refresh: $${startBalance.toFixed(2)} se naya target $${targetBalance} unlock (MAIN target — 50/75/100/125 ladder)${prev ? `; kal ka target $${prev.targetBalance} ${startBalance >= prev.targetBalance ? "POORA" : "poora nahi hua"}` : ""}.`,
+      riskScore: 0,
+    });
+    ctx.invalidateQueries();
+    return { cycle: created, refreshed: true };
+  } catch {
+    const rows = await db.select().from(schema.dailyCycles)
+      .where(eq(schema.dailyCycles.dayKey, today));
+    if (rows[0]) return { cycle: rows[0], refreshed: false };
+    throw new Error("12AM balance refresh nahi ho paya, Sir — dobara try karo.");
+  }
+}
+const dailyResponse = z.object({
+  isOwner: z.boolean(),
+  dayKey: z.string(),
+  startBalance: z.number(),
+  targetBalance: z.number(),
+  refreshed: z.boolean(),
+  nextRefreshAt: z.string(),
+  prevDayKey: z.string(),
+  prevStartBalance: z.number(),
+  prevEndBalance: z.number(),
+  prevTargetBalance: z.number(),
+  prevTargetHit: z.boolean(),
+});
+function dailyPayload(cycle: typeof schema.dailyCycles.$inferSelect, refreshed: boolean) {
+  return {
+    isOwner: true,
+    dayKey: cycle.dayKey,
+    startBalance: cycle.startBalance,
+    targetBalance: cycle.targetBalance,
+    refreshed,
+    nextRefreshAt: new Date(Date.now() + msToNextIstMidnight()).toISOString(),
+    prevDayKey: cycle.prevDayKey,
+    prevStartBalance: cycle.prevStartBalance,
+    prevEndBalance: cycle.prevEndBalance,
+    prevTargetBalance: cycle.prevTargetBalance,
+    prevTargetHit: cycle.prevTargetHit === 1,
+  };
+}
+
 const stateResponse = z.object({
   isOwner: z.boolean(),
   balance: z.number(),
@@ -900,6 +1030,38 @@ export const Actions = {
     },
   }),
 
+  getDailyCycle: defineAction({
+    description: "Returns today's 12AM IST balance-refresh snapshot and the new MAIN target unlocked from that balance (50/75/100/125 ladder, balance x 2 snapped to the nearest main number), unlocking it first if a new IST day has started; includes yesterday's result and the next 12AM refresh time.",
+    request: z.object({}),
+    response: dailyResponse,
+    async handler(ctx): Promise<z.infer<typeof dailyResponse>> {
+      if (!isOwner(ctx)) {
+        return {
+          isOwner: false, dayKey: istDayKey(), startBalance: 0, targetBalance: 0,
+          refreshed: false,
+          nextRefreshAt: new Date(Date.now() + msToNextIstMidnight()).toISOString(),
+          prevDayKey: "", prevStartBalance: 0, prevEndBalance: 0,
+          prevTargetBalance: 0, prevTargetHit: false,
+        };
+      }
+      const { cycle, refreshed } = await ensureDailyCycle(ctx);
+      return dailyPayload(cycle, refreshed);
+    },
+  }),
+
+  refreshDailyBalance: defineAction({
+    description: "Runs the 12AM IST balance refresh: snapshots the live balance and unlocks the new day's MAIN target (50/75/100/125 ladder). Idempotent per IST day; scheduled daily at midnight IST and safe to call again.",
+    request: z.object({}),
+    response: z.object({ ok: z.boolean(), refreshed: z.boolean(), dayKey: z.string() }),
+    async handler(ctx) {
+      /* Schedule (cron) bina viewer ke chalta hai, isliye owner gate nahi —
+       * ye action sirf din ka snapshot lock karta hai, balance wapas nahi
+       * deta, aur ek din mein dobara chalane se kuch badalta nahi. */
+      const { cycle, refreshed } = await ensureDailyCycle(ctx);
+      return { ok: true, refreshed, dayKey: cycle.dayKey };
+    },
+  }),
+
   liveBuy: defineAction({
     description: "Buys a real token in the terminal ledger at its server-verified live DexScreener price and records the decision in the log. No wallet order is placed.",
     request: z.object({
@@ -1012,7 +1174,7 @@ export const Actions = {
       name: z.string().trim().min(1).max(60),
       address: z.string().trim().min(1).max(64),
       chain: z.string().trim().min(1).max(24),
-      amountUsd: z.number().positive().max(20),
+      amountUsd: z.number().positive().max(100000),
       riskScore: z.number().int().min(0).max(100),
       reason: z.string().trim().min(1).max(400),
       resetTo20: z.boolean().default(false),
@@ -1047,7 +1209,7 @@ export const Actions = {
       ctx.invalidateQueries();
       return {
         ok: true,
-        message: `AI LIVE TRADE ON, Sir — $${args.amountUsd.toFixed(2)} se ${live.symbol} real coin buy hua verified live price par. Cash bacha $${(cash - args.amountUsd).toFixed(2)} / $20. P&L live panel mein dikh raha hai.`,
+        message: `AI LIVE TRADE ON, Sir — $${args.amountUsd.toFixed(2)} se ${live.symbol} real coin buy hua verified live price par. Cash bacha $${(cash - args.amountUsd).toFixed(2)}. P&L live panel mein dikh raha hai.`,
       };
     },
   }),
@@ -1060,7 +1222,7 @@ export const Actions = {
         name: z.string().trim().min(1).max(60),
         address: z.string().trim().min(1).max(64),
         chain: z.string().trim().min(1).max(24),
-        amountUsd: z.number().positive().max(20),
+        amountUsd: z.number().positive().max(100000),
         riskScore: z.number().int().min(0).max(100),
         reason: z.string().trim().min(1).max(400),
       })).min(1).max(4),
@@ -1116,7 +1278,7 @@ export const Actions = {
       const skipped = verified.length - good.length;
       return {
         ok: true,
-        message: `AI AUTO TRADE ON, Sir — ek saath ${good.length} coin buy hue verified live price par: ${names}. Cash bacha $${(cash - spent).toFixed(2)} / $20.${skipped > 0 ? ` ${skipped} coin price verify na hone par skip hua.` : ""} Sabka P&L live panel mein dikh raha hai.`,
+        message: `AI AUTO TRADE ON, Sir — ek saath ${good.length} coin buy hue verified live price par: ${names}. Cash bacha $${(cash - spent).toFixed(2)}.${skipped > 0 ? ` ${skipped} coin price verify na hone par skip hua.` : ""} Sabka P&L live panel mein dikh raha hai.`,
       };
     },
   }),
@@ -1315,6 +1477,8 @@ export const Actions = {
         db.update(schema.account).set({ balance: STARTING_BALANCE }).where(eq(schema.account.id, 1)),
         db.delete(schema.trades),
         db.delete(schema.decisions),
+        /* Fresh $20 = aaj ka target bhi fresh unlock ($20 se MAIN target $50). */
+        db.delete(schema.dailyCycles),
       ]);
       ctx.invalidateQueries();
       return { ok: true, message: "Account reset to $20. AI $20 real challenge fresh start ke liye ready hai, Sir." };
